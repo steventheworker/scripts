@@ -11,6 +11,7 @@
 ########################
 mkdir ~/ish-shared-temp
 
+# ssh
 cp -R ~/.ssh ~/ish-shared-temp
 
 # encrypt tar file, send to icloud/ish-shared as encrypted.tar.gz
