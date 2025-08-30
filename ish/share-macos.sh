@@ -15,5 +15,5 @@ cp -R ~/.ssh ~/ish-shared-temp
 
 # encrypt tar file, send to icloud/ish-shared as encrypted.tar.gz
 export GPG_TTY=$(tty)
-tar -czf - -C ~/ ish-shared-temp | gpg -c > ~/Library/Mobile\ Documents/com~apple~CloudDocs/ish-shared/encrypted.tar.gz.gpg
+tar -czf - -C ~/ish-shared-temp . | gpg -c > ~/Library/Mobile\ Documents/com~apple~CloudDocs/ish-shared/encrypted.tar.gz.gpg
 rm -rf ~/ish-shared-temp # clean up
