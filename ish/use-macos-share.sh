@@ -5,12 +5,12 @@ gpg -d ~/sync/encrypted.tar.gz.gpg | tar xz -C ~/sync-encrypted
 ##         ssh         #
 ########################
 # expose to working copy ( /mnt/ssh )
-cp -R ~/sync-encrypted/.ssh/{*,.*} /mnt/ssh
+cp -R ~/sync-encrypted/.ssh/. /mnt/ssh/
 
 # extract into ish ~/.ssh
 # copy all keys/.pub, config
    # exclude: authorized_keys, known_hosts
-for f in /mnt/ssh/* /mnt/ssh/.*; do
+for f in /mnt/ssh/.; do
     base=$(basename "$f")
     # Skip current dir, parent dir, and excluded files
     case "$base" in
