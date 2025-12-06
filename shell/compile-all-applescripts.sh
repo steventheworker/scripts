@@ -1,5 +1,5 @@
 # made under assumption: called FROM  /shell
-cd ../applescript || exit
+cd ~/scripts/applescript || exit
 rm -rf compiled && mkdir compiled && cd compiled # delete + remake + cd: compiled
 rsync -a -f"+ */" -f"- *" ../ ./ # copy structure of /applescript into it (from ../ to ./)
 cd ../../shell || exit # go back to our original working directory (/shell)
