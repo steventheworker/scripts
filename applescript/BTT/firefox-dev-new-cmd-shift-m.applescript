@@ -7,15 +7,22 @@ tell application "System Events"
 	tell process "Firefox Developer Edition"
 		tell menu 1 of menu bar item "File" of menu bar 1
 			click menu item "New Window"
-			tell menu 1 of menu item "New Container Tab"
-				click menu item 1 # first profile
-			end tell
 		end tell
 	end tell
 end tell
 
 # tell application "Firefox Developer Edition" to activate # will raise all windows
 do shell script "open -a Firefox\\ Developer\\ Edition" # will raise frontmost window only
+
+tell application "System Events"
+	tell process "Firefox Developer Edition"
+		tell menu 1 of menu bar item "File" of menu bar 1
+			tell menu 1 of menu item "New Container Tab"
+				click menu item 1 # first profile
+			end tell
+		end tell
+	end tell
+end tell
 
 on screens(aspectRatio)
 	set x to (do shell script "system_profiler SPDisplaysDataType | awk '/Resolution:/{ printf \"%s %s\\n\", $2, $4 }'")

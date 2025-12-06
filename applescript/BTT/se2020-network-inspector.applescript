@@ -1,6 +1,6 @@
 # delay 1
-set phoneName to "iPhone" # phone name as it appears under menu:  Safari -> Develop
-
+# set deviceName to "iPhone" # phone name as it appears under menu:  Safari -> Develop
+set deviceNames to {"iPhone", "ipad"}
 # opens an inspector for all tabs currently open on iPhone safari
 tell application "System Events"
 	set activeAppProcess to first application process whose frontmost is true
@@ -36,7 +36,16 @@ tell application "System Events"
 			then return "No phone available" # should be "se2020"
 		tell menu 1 of menu bar item "Develop" of menu bar 1
 			set deviceEl to menu item 4 # macEl
-			if not (targetWebApp) then set deviceEl to item 1 of (menu items whose title is equal to phoneName) # phoneEl
+			if not (targetWebApp) then
+				repeat with deviceName in deviceNames
+					set deviceMenus to (menu items whose title starts with deviceName)
+					if (count of deviceMenus) > 0 then
+						set deviceEl to item 1 of deviceMenus # phoneEl
+						exit repeat
+					end if
+				end repeat
+			end if
+			
 			
 			# todo: if targetWebApp then match ONLY elTitle mostsimilar to activeWinTitle
 			# reason we haven't implemented this is: shows "open.spotify.com Ð search" under develop, yet activeWinTitle="Spotify Ð Search"
