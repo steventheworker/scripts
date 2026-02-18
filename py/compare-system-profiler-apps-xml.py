@@ -39,15 +39,26 @@ def main():
 
     unique1, unique2 = compare_xml(args.file1, args.file2)
 
+    dupe1 = []
+    dupe2 = []
+    for path in unique1:
+        parts = path.split('/')
+        for path2 in unique2:
+            parts2 = path2.split('/')
+            if (parts2[len(parts2) - 1] == parts[len(parts) - 1]):
+                dupe1.append(path)
+                dupe2.append(path2)
+                print(f"dupe (differing path) {path}, {path2}")
+    unique1 = unique1 - set(dupe1)
+    unique2 = unique2 - set(dupe2)
+
     if args.ua:
         print("Unique paths to file1:")
-        for path in unique1:
-            print(f"- {path}")
+        for path in unique1: print(f"- {path}")
 
     if args.ub:
         print("\nUnique paths to file2:")
-        for path in unique2:
-            print(f"- {path}")
+        for path in unique2: print(f"- {path}")
 
 
 if __name__ == "__main__":
