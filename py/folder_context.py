@@ -5,12 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-EXCLUDE_FILENAMES = {".DS_Store", ".gitignore", ".env.dev", ".env.development", ".env.local", ".env.prod", ".env.production", "LICENSE.md", "IDEFindNavigatorScopes.plist", "IDEWorkspaceChecks.plist"}
+EXCLUDE_FILENAMES = {".DS_Store", ".gitignore", ".env.dev", ".env.development", ".env.local", ".env.prod", ".env.production", "LICENSE.md", "pnpm-lock.yaml", ".npmignore", "mystrings.d.ts", "en-us.js", "IDEFindNavigatorScopes.plist", "IDEWorkspaceChecks.plist"}
 EXCLUDE_DIRS = {".git", ".venv", "node_modules", "__pycache__", "Pods", ".idea", ".vscode", "Assets.xcassets"}
 EXCLUDE_EXT = { ".env", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".tiff", ".ico", ".psd", ".ai", ".aep", ".lrcat", ".exr", ".fbx", ".obj", ".stl", ".dae", ".bvh", ".prefab", ".color", # images
     ".mp4", ".mov", ".avi", ".mkv", ".webm", ".flv", ".wmv", ".prproj", # video
     ".mp3", ".wav", ".flac", ".aac", ".ogg", ".m4a", # audio
-    ".env", ".so", ".dll", ".exe", ".sqlite3", ".sqlite", ".iso", ".class", ".jar", ".xib", ".bin", ".zip", ".bundle", ".tar.gz", ".tar", ".gz", ".bz2", ".7z", ".rar", ".zst", ".app", ".scpt", ".docx", ".pptx", ".pdf", ".xlsm", ".unity", ".xcworkspacedata", ".xcuserstate", ".lock", ".pbxproj", ".xcbkptlist", ".wflow", ".bttpreset" # documents / binaries
+    ".env", ".so", ".dll", ".exe", ".sqlite3", ".sqlite", ".iso", ".class", ".jar", ".xib", ".bin", ".zip", ".bundle", ".tar.gz", ".tar", ".gz", ".bz2", ".7z", ".rar", ".zst", ".app", ".scpt", ".docx", ".pptx", ".pdf", ".xlsm", ".unity", ".xcworkspacedata", ".xcuserstate", ".lock", ".pbxproj", ".xcbkptlist", ".wflow", ".bttpreset", ".manifest.json", ".module.scss.ts", ".module.scss", # documents / binaries
 }
 
 def is_binary_file(path: Path, chunk_size: int = 8192) -> bool:
@@ -78,7 +78,7 @@ def gather_files(paths: list[Path]):
                         continue
 
                     # extension filter
-                    if fpath.suffix.lower() in EXCLUDE_EXT:
+                    if "".join(fpath.suffixes).lower() in EXCLUDE_EXT:
                         continue
 
                     # binary detection (catches Unix executables with no extension)
