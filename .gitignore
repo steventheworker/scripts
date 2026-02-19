@@ -5,7 +5,7 @@
 # python.gitignore
 # IDEs.gitignore
 # macos.gitignore
-
+*.ctx
 # python.gitignore
 # https://github.com/github/gitignore/blob/main/Global/python.gitignore
 # Virtual environment
