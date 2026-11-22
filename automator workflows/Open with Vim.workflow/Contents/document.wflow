@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>AMApplicationBuild</key>
-	<string>523</string>
+	<string>534</string>
 	<key>AMApplicationVersion</key>
 	<string>2.10</string>
 	<key>AMDocumentVersion</key>
@@ -51,7 +51,7 @@
 				<key>ActionParameters</key>
 				<dict>
 					<key>source</key>
-					<string>on removeLastPathComponent(inputPath)	set pathComponents to (paragraphs of (do shell script "echo " &amp; quoted form of inputPath &amp; " | tr '/' '\\n'"))	set newPath to ""	repeat with i from 1 to (count pathComponents) - 1		set newPath to newPath &amp; item i of pathComponents &amp; "/"	end repeat	return newPathend removeLastPathComponenton run {input, parameters}	if ((count of items of input) is equal to 0) then		set input to {((path to downloads folder) as text) &amp; "untitled.txt"}	end if	repeat with cur in input		set p to (POSIX path of cur)		set containingFolder to my removeLastPathComponent(p as text)		if ((p as text) is equal to containingFolder) then			# folder		else			# file			set fileName to text ((length of containingFolder) + 1) thru -1 of (p as text)			tell application "iTerm"				activate				set newWindow to (create window with default profile)				tell current session of newWindow					write text "cd " &amp; quoted form of containingFolder &amp; "; vi " &amp; quoted form of fileName				end tell			end tell		end if	end repeat	return inputend run</string>
+					<string>on removeLastPathComponent(inputPath)	set pathComponents to (paragraphs of (do shell script "echo " &amp; quoted form of inputPath &amp; " | tr '/' '\\n'"))	set newPath to ""	repeat with i from 1 to (count pathComponents) - 1		set newPath to newPath &amp; item i of pathComponents &amp; "/"	end repeat	return newPathend removeLastPathComponenton run {input, parameters}	if ((count of items of input) is equal to 0) then		set t to do shell script "date '+%Y-%m-%d_%H-%M-%S'"		set new_file_name to ".vi:" &amp; t &amp; ".md"		set new_root to ((path to documents folder) as text)		set input to {new_root &amp; new_file_name}	end if		repeat with cur in input		set p to (POSIX path of cur)		set containingFolder to my removeLastPathComponent(p as text)		if ((p as text) is equal to containingFolder) then			log "folder"		else			set fileName to text ((length of containingFolder) + 1) thru -1 of (p as text)			tell application "iTerm"				set newWindow to (create window with default profile)				tell current session of newWindow					write text "cd " &amp; quoted form of containingFolder &amp; "; vi " &amp; quoted form of fileName				end tell			end tell		end if	end repeat		return inputend run</string>
 				</dict>
 				<key>BundleIdentifier</key>
 				<string>com.apple.Automator.RunScript</string>
@@ -105,7 +105,7 @@ end run</string>
 				<key>isViewVisible</key>
 				<integer>1</integer>
 				<key>location</key>
-				<string>265.500000:368.000000</string>
+				<string>664.000000:624.000000</string>
 				<key>nibPath</key>
 				<string>/System/Library/Automator/Run AppleScript.action/Contents/Resources/Base.lproj/main.nib</string>
 			</dict>

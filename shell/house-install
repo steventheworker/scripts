@@ -1,0 +1,384 @@
+#!/usr/bin/env bash
+#
+# house-install - deploy an exported macOS .app bundle from this Mac to the
+#                 home Mac ("house") and launch it there.
+#
+# The remote host is reached through the existing SSH alias "house".  Apps are
+# stored under ~/Downloads/apps/<App>/<marketing-version>/<App.app>.
+#
+set -euo pipefail
+
+REMOTE="house"
+REMOTE_APPS_SUBDIR="Downloads/apps"
+
+# ---------------------------------------------------------------------------
+# Output helpers
+# ---------------------------------------------------------------------------
+
+log()  { printf '  %s\n' "$*" >&2; }
+info() { printf '%s\n' "$*"; }
+die()  { printf 'house-install: error: %s\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------------------
+# Remote command helpers
+# ---------------------------------------------------------------------------
+
+# Single-quote a string so the remote shell reproduces it byte for byte.
+shq() {
+  local s="$1" out="'" ch i
+  for (( i=0; i<${#s}; i++ )); do
+    ch="${s:i:1}"
+    if [[ "$ch" == "'" ]]; then
+      out+="'\\''"
+    else
+      out+="$ch"
+    fi
+  done
+  printf "%s'" "$out"
+}
+
+# Run a command on the remote host, quoting each argument safely.
+rsh() {
+  local cmd="" a
+  for a in "$@"; do
+    cmd+="$(shq "$a") "
+  done
+  ssh "$REMOTE" "$cmd"
+}
+
+# Resolve (and cache) the remote user's home directory.  Never assumes it
+# matches the local home directory.
+REMOTE_HOME=""
+remote_home() {
+  if [[ -z "$REMOTE_HOME" ]]; then
+    REMOTE_HOME=$(ssh "$REMOTE" 'printf %s "$HOME"') ||
+      die "Could not connect to '$REMOTE' (ssh)."
+    [[ "$REMOTE_HOME" == /* ]] ||
+      die "Remote home directory looks invalid: '$REMOTE_HOME'."
+  fi
+  printf '%s' "$REMOTE_HOME"
+}
+
+remote_apps_dir() {
+  printf '%s/%s' "$(remote_home)" "$REMOTE_APPS_SUBDIR"
+}
+
+# Return success if an application with the given bundle identifier is running
+# on the remote host.  Uses LaunchServices (lsappinfo) keyed on bundle id, so
+# unrelated apps with similar names are never matched.
+app_running() {
+  local out
+  out=$(rsh lsappinfo find "bundleid=$1" 2>/dev/null || true)
+  [[ -n "$out" ]]
+}
+
+# ---------------------------------------------------------------------------
+# Usage
+# ---------------------------------------------------------------------------
+
+usage() {
+  cat <<'EOF'
+house-install - deploy an exported macOS .app bundle to the home Mac ("house")
+
+Usage:
+  house-install /path/to/App.app
+  house-install --list
+  house-install --help
+
+The app bundle is transferred with rsync over SSH to:
+
+  ~/Downloads/apps/<App>/<CFBundleShortVersionString>/<App.app>
+
+on the host reachable as `ssh house`.  Any running instance of the app is then
+terminated and the newly deployed copy is launched.
+
+The marketing version (CFBundleShortVersionString) is used as the version
+directory name.  When a deployment for the same app and version already
+exists it is replaced; other versions are left untouched.
+
+After a successful deploy and launch, the local directory containing the
+supplied .app is removed, but only when that directory's name starts with the
+app's name (for example "FrameBundle Export" next to "FrameBundle.app").
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# --list
+# ---------------------------------------------------------------------------
+
+cmd_list() {
+  local base
+  base=$(remote_apps_dir)
+
+  if ! rsh test -d "$base"; then
+    info "No deployments on '$REMOTE' yet ($base does not exist)."
+    return 0
+  fi
+
+  local found=0 path ver parent app
+  while IFS= read -r -d '' path; do
+    ver="${path##*/}"
+    parent="${path%/*}"
+    app="${parent##*/}"
+    printf '%-24s %s\n' "$app" "$ver"
+    found=1
+  done < <(rsh find "$base" -mindepth 2 -maxdepth 2 -type d -print0 2>/dev/null)
+
+  [[ "$found" -eq 1 ]] || info "No deployments on '$REMOTE' yet."
+}
+
+# ---------------------------------------------------------------------------
+# Local validation
+# ---------------------------------------------------------------------------
+
+APP_ARG=""
+APP_PATH=""        # absolute path to the .app bundle
+APP_BASENAME=""    # e.g. "FrameBundle.app"
+APP_NAME=""        # e.g. "FrameBundle"
+INFO_PLIST=""
+BUNDLE_ID=""
+SHORT_VERSION=""
+BUILD_VERSION=""
+
+read_plist() {
+  /usr/libexec/PlistBuddy -c "Print :$1" "$INFO_PLIST" 2>/dev/null
+}
+
+validate_input() {
+  APP_ARG="$1"
+  [[ -n "$APP_ARG" ]] || die "No .app bundle specified."
+
+  # Strip trailing slashes without touching the root.
+  while [[ "$APP_ARG" != "/" && "$APP_ARG" == */ ]]; do
+    APP_ARG="${APP_ARG%/}"
+  done
+
+  [[ -e "$APP_ARG" ]] || die "Path does not exist: $APP_ARG"
+  [[ -d "$APP_ARG" ]] || die "Not a directory: $APP_ARG"
+
+  APP_BASENAME="${APP_ARG##*/}"
+  [[ "$APP_BASENAME" == *.app ]] || die "Not a .app bundle: $APP_ARG"
+  [[ "$APP_BASENAME" != ".app" ]] || die "Invalid bundle name: $APP_ARG"
+  APP_NAME="${APP_BASENAME%.app}"
+
+  # Resolve to an absolute path (also canonicalises any symlinked parent).
+  APP_PATH="$(cd "$(dirname "$APP_ARG")" && pwd -P)/$APP_BASENAME"
+  [[ -d "$APP_PATH" ]] || die "Could not resolve bundle path: $APP_ARG"
+
+  INFO_PLIST="$APP_PATH/Contents/Info.plist"
+  [[ -f "$INFO_PLIST" ]] || die "Missing Contents/Info.plist in $APP_BASENAME"
+  [[ -r "$INFO_PLIST" ]] || die "Unreadable Contents/Info.plist in $APP_BASENAME"
+
+  BUNDLE_ID=$(read_plist CFBundleIdentifier || true)
+  [[ -n "$BUNDLE_ID" ]] || die "$APP_BASENAME has no CFBundleIdentifier in Info.plist"
+
+  SHORT_VERSION=$(read_plist CFBundleShortVersionString || true)
+  [[ -n "$SHORT_VERSION" ]] ||
+    die "$APP_BASENAME has no CFBundleShortVersionString in Info.plist"
+  [[ "$SHORT_VERSION" != */* ]] ||
+    die "CFBundleShortVersionString contains a slash: '$SHORT_VERSION'"
+
+  BUILD_VERSION=$(read_plist CFBundleVersion || true)
+}
+
+# ---------------------------------------------------------------------------
+# Deployment steps
+# ---------------------------------------------------------------------------
+
+STAGING=""
+REMOTE_VERSION_DIR=""
+REMOTE_APP_DEST=""
+REPLACED="no"
+
+cleanup_staging() {
+  if [[ -n "$STAGING" ]]; then
+    rsh rm -rf "$STAGING" >/dev/null 2>&1 || true
+    STAGING=""
+  fi
+}
+trap cleanup_staging EXIT
+
+prepare_remote_target() {
+  local base
+  base=$(remote_apps_dir)
+  REMOTE_VERSION_DIR="$base/$APP_NAME/$SHORT_VERSION"
+  REMOTE_APP_DEST="$REMOTE_VERSION_DIR/$APP_BASENAME"
+
+  rsh mkdir -p "$base/$APP_NAME" ||
+    die "Could not create remote app directory for $APP_NAME."
+}
+
+transfer_bundle() {
+  STAGING=$(rsh mktemp -d "$REMOTE_VERSION_DIR.XXXXXX") ||
+    die "Could not create remote staging directory."
+  [[ -n "$STAGING" ]] || die "Could not create remote staging directory."
+
+  log "Transferring $APP_BASENAME to '$REMOTE' ..."
+  rsync -aE \
+        -e ssh \
+        "$APP_PATH" \
+        "$REMOTE:$(shq "$STAGING/")" ||
+    die "rsync transfer failed."
+
+  rsh test -d "$STAGING/$APP_BASENAME/Contents" &&
+    rsh test -f "$STAGING/$APP_BASENAME/Contents/Info.plist" ||
+    die "Transfer verification failed: staged bundle is incomplete."
+}
+
+publish_bundle() {
+  local backup=""
+
+  # Move any existing version aside first so we can roll back on failure.
+  if rsh test -e "$REMOTE_VERSION_DIR"; then
+    backup="$REMOTE_VERSION_DIR.old.$$"
+    log "Replacing existing deployment $APP_NAME $SHORT_VERSION ..."
+    rsh mv "$REMOTE_VERSION_DIR" "$backup" ||
+      die "Could not move existing deployment aside."
+    REPLACED="yes"
+  fi
+
+  if ! rsh mv "$STAGING" "$REMOTE_VERSION_DIR"; then
+    if [[ -n "$backup" ]]; then
+      rsh mv "$backup" "$REMOTE_VERSION_DIR" >/dev/null 2>&1 || true
+    fi
+    die "Could not publish deployment to $REMOTE_VERSION_DIR."
+  fi
+  STAGING=""   # renamed; nothing left to clean up
+
+  # mktemp creates 0700; use conventional directory permissions.
+  rsh chmod 755 "$REMOTE_VERSION_DIR" >/dev/null 2>&1 || true
+
+  if [[ -n "$backup" ]]; then
+    rsh rm -rf "$backup" >/dev/null 2>&1 || true
+  fi
+}
+
+EXISTING_TERMINATED="no (not running)"
+terminate_app() {
+  app_running "$BUNDLE_ID" || return 0
+
+  log "Terminating running instance of $APP_NAME ..."
+  rsh lsappinfo kill "$BUNDLE_ID" >/dev/null 2>&1 || true
+
+  local i
+  for i in $(seq 1 20); do
+    sleep 0.5
+    if ! app_running "$BUNDLE_ID"; then
+      EXISTING_TERMINATED="yes (graceful)"
+      return 0
+    fi
+  done
+
+  log "Instance did not quit; forcing termination ..."
+  rsh lsappinfo kill -hard "$BUNDLE_ID" >/dev/null 2>&1 || true
+  for i in $(seq 1 10); do
+    sleep 0.5
+    if ! app_running "$BUNDLE_ID"; then
+      EXISTING_TERMINATED="yes (forced)"
+      return 0
+    fi
+  done
+
+  die "Could not terminate the running instance of $APP_NAME."
+}
+
+LAUNCHED="no"
+launch_app() {
+  log "Launching $APP_NAME from $REMOTE_APP_DEST ..."
+  rsh open -n "$REMOTE_APP_DEST" ||
+    die "Failed to launch $APP_NAME on '$REMOTE'."
+
+  local i
+  for i in $(seq 1 20); do
+    sleep 0.5
+    if app_running "$BUNDLE_ID"; then
+      LAUNCHED="yes"
+      return 0
+    fi
+  done
+
+  die "Launched $APP_NAME but it did not start on '$REMOTE'."
+}
+
+# ---------------------------------------------------------------------------
+# Local cleanup (only after a successful deploy + launch)
+# ---------------------------------------------------------------------------
+
+LOCAL_CLEANUP="no (skipped)"
+cleanup_local_export() {
+  local containing="${APP_PATH%/*}"
+  local containing_name="${containing##*/}"
+
+  if [[ -z "$containing" || "$containing" == "/" || "$containing" == "$HOME" ]]; then
+    LOCAL_CLEANUP="no (unsafe containing directory)"
+    return 0
+  fi
+
+  # Never remove a directory that contains the home directory (e.g. /Users).
+  if [[ "$HOME" == "$containing"/* ]]; then
+    LOCAL_CLEANUP="no (refusing to delete an ancestor of the home directory)"
+    return 0
+  fi
+
+  if [[ "$containing_name" == "$APP_NAME"* ]]; then
+    log "Removing local export directory: $containing"
+    rm -rf "$containing"
+    LOCAL_CLEANUP="yes ($containing)"
+  else
+    LOCAL_CLEANUP="no (directory '$containing_name' does not start with '$APP_NAME')"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+print_summary() {
+  echo
+  echo "Deployment complete."
+  echo "  App name:              $APP_NAME"
+  echo "  Bundle identifier:     $BUNDLE_ID"
+  echo "  Marketing version:     $SHORT_VERSION"
+  if [[ -n "$BUILD_VERSION" ]]; then
+    echo "  Build number:          $BUILD_VERSION"
+  else
+    echo "  Build number:          (not specified)"
+  fi
+  echo "  Remote installation:   $REMOTE:$REMOTE_APP_DEST"
+  echo "  Replaced deployment:   $REPLACED"
+  echo "  Previous process:      $EXISTING_TERMINATED"
+  echo "  New app launched:      $LAUNCHED"
+  echo "  Local export cleanup:  $LOCAL_CLEANUP"
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+main() {
+  case "${1:-}" in
+    --help|-h) usage; exit 0 ;;
+    --list|-l) cmd_list; exit 0 ;;
+    --*)       die "Unknown option: $1" ;;
+    "")        usage >&2; exit 2 ;;
+  esac
+
+  [[ $# -eq 1 ]] || die "Expected exactly one .app bundle (got $# arguments)."
+
+  command -v ssh   >/dev/null 2>&1 || die "ssh is required."
+  command -v rsync >/dev/null 2>&1 || die "rsync is required."
+  [[ -x /usr/libexec/PlistBuddy ]] || die "/usr/libexec/PlistBuddy is required."
+
+  validate_input "$1"
+
+  info "Deploying $APP_NAME $SHORT_VERSION to '$REMOTE' ..."
+  prepare_remote_target
+  transfer_bundle
+  publish_bundle
+  terminate_app
+  launch_app
+  cleanup_local_export
+  print_summary
+}
+
+main "$@"

@@ -1,3 +1,4 @@
+delay 2
 # todo: iterm2 isVisible ? screeenhook: onspacechange reopen currentSpace's floating windows (they currently hide themselves after leaving space)
 global CLICLICK_PATH
 set CLICLICK_PATH to "/opt/homebrew/bin/cliclick"

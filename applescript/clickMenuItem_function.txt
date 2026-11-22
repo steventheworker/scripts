@@ -1,0 +1,67 @@
+--------------------------------------------------------------------------------
+-- Helper: Click a menu item by name using System Events
+-- Attempts direct UI element clicking for reliability.
+--------------------------------------------------------------------------------
+
+on clickMenuItem(processRef, menuItemName)
+    try
+        tell application "System Events"
+            set targetProcess to process "iTerm2" of application "iTerm2"
+            
+            delay 0.3 -- Wait for menu bar to be ready
+            
+            repeat until (count of every menu item of targetProcess) > 15
+                
+                try
+                    tell application "System Events"
+                        set allItems to every menu item of targetProcess
+                        delay 0.05
+                        
+                        repeat with anItem in allItems
+                            if name of anItem = menuItemName then
+                                -- Check visibility and enabled state
+                                try
+                                    set visibleProp to value of attribute "AXVisible" of anItem as boolean
+                                    if not visibleProp then continue repeat end if
+                                    
+                                    tell targetProcess
+                                        try
+                                            set isEnabled to (enabled) of menuItemName
+                                            if not isEnabled then exit repeat end if
+                                        on error
+                                            continue repeat
+                                        end try
+                                end try
+                                
+                                -- Click the menu item
+                                click anItem
+                            end if
+                        end repeat
+                    end tell
+                
+                on error errMsg number errNum
+                    log("Skipping menu item (error: \"" & string(errMsg) & "\"): " & menuItemName)
+                    continue outerRepeat
+                end try
+            end repeat
+        end tell
+    
+    on error errMsg number errNum
+        if contains "timeout" or contains "not found" of errMsg then
+            log("Direct menu click failed for \"" & menuItemName & "\". Trying fallback...")
+            
+            -- Fallback: Use coordinate-based clicking (requires manual adjustment per iTerm2 version)
+            return false
+            
+        else
+            log("Error in clickMenuItem direct approach: \"" & string(errMsg) & "\"")
+            return false
+        
+        end if
+    
+    end try
+    
+    return true
+
+end clickMenuItem
+
