@@ -9,8 +9,8 @@ goto() {
   fi
 
   local skill_file="$HOME/.pi/agent/skills/goto/SKILL.md"
-  local extension_file="$HOME/.zshconfig/goto-pi-extension.ts"
-  local model_state_file="$HOME/.zshconfig/ai/gotomodel"
+  local extension_file="$HOME/scripts/.pi/extensions/goto.ts"
+  local model_state_file="$HOME/scripts/config/gotomodel"
   local output_file="${TMPDIR:-/tmp}/goto.$$.${RANDOM}.out"
   local status_file="${output_file}.status"
   local settled_file="${output_file}.settled"

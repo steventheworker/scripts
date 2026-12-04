@@ -5,7 +5,7 @@ gotomodel() {
   setopt localoptions pipefail
 
   local models_file="$HOME/.pi/agent/models.json"
-  local model_state_file="$HOME/.zshconfig/ai/gotomodel"
+  local model_state_file="$HOME/scripts/config/gotomodel"
   local model_list selected_model current_model
 
   if [[ ! -r "$models_file" ]]; then

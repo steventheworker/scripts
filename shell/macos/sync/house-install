@@ -9,7 +9,7 @@
 set -euo pipefail
 
 REMOTE="house"
-REMOTE_APPS_SUBDIR="proj/apps"
+REMOTE_APPS_SUBDIR="proj/apps/house-install"
 
 # ---------------------------------------------------------------------------
 # Output helpers

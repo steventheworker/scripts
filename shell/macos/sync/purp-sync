@@ -6,11 +6,11 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-ssh purp 'mkdir -p "$HOME/.config/purp" "$HOME/.zshconfig/ai"'
+ssh purp 'mkdir -p "$HOME/.config/purp"
 rsync -a "$script_dir/purp.bashrc" purp:~/.config/purp/purp.bashrc
 # Keep the model picker available, but preserve purp's own per-host model state.
-rsync -a --exclude='.DS_Store' --exclude='/settings' --exclude='/gotomodel' \
-  "$script_dir/" purp:~/.zshconfig/ai/
+rsync -a --exclude='.DS_Store' --exclude='/ai-settings' --exclude='/gotomodel' \
+  "$HOME/scripts/config" purp:~/scripts/config
 
 # ShellGPT is installed separately; sync its profiles/config and adapt only
 # the absolute paths that are specific to this Mac account.

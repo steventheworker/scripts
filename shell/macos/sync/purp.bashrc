@@ -48,7 +48,7 @@ alias dev='git checkout dev'
 # AI helpers. Pi configuration is intentionally not synced or modified.
 # `/model` remains a zsh alias; Bash cannot alias a slash-prefixed command, so
 # expose the same picker as `model` in Bash.
-alias model="$HOME/.zshconfig/ai/bin/ai-model"
+alias model="$HOME/scripts/shell/ai/ai-model"
 
 # tmux convenience: `tmux l` lists sessions; `t` starts a timer, while
 # `t <tmux args...>` forwards to tmux.

@@ -3,6 +3,10 @@ shell/login_Scripts/login_script_picker.composite.sh
 .compiled/
 **/*.scpt
 
+config/gotomodel
+config/ai-settings
+config/models.conf
+
 # private scripts
 py/private/
 applescript/private/

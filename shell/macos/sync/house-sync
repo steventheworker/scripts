@@ -17,9 +17,7 @@ rsync -a --rsync-path="sudo rsync" \
   /usr/local/bin/undo-reclaimRAM \
   house:/usr/local/bin/
 
-# ai model manager + serve scripts: models.conf, ai-model, ai/small-models.txt,
-# and ai/serve/*.sh that /model runs (locally or over ssh to the other machine).
-rsync -a ~/.zshconfig/ai/ house:~/.zshconfig/ai/
+rsync -a ~/scripts/config house:~/scripts/config
 
 # sgpt
 rsync -a \

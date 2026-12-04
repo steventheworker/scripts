@@ -1,0 +1,8 @@
+# Small-model harness triggers.
+#
+# A pi model id containing any of these substrings (case-insensitive) is treated
+# as a "small" model by ~/.pi/agent/extensions/small-model.ts: the shared harness
+# is injected and non-task turns are skipped. One substring per line; edits take
+# effect on the next pi start.
+ling
+tiny

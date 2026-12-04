@@ -1,0 +1,28 @@
+#!/bin/bash
+nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
+  --model ~/proj/cpp/llama.cpp/models/Ling-3.0-tiny-Q6_K_L.gguf \
+  --host 0.0.0.0 \
+  --port 8001 \
+  -ngl 99 \
+  -fa on \
+  -np 1 \
+  -b 512 \
+  -ub 512 \
+  -c 140000 \
+  -t 4 \
+  -tb 4 \
+  -ctk q8_0 \
+  -ctv q8_0 \
+  --cache-ram 16384 \
+  --spec-type ngram-mod \
+  --spec-ngram-mod-n-match 24 \
+  --spec-ngram-mod-n-min 48 \
+  --spec-ngram-mod-n-max 64 \
+  --jinja \
+  --temp 0.5 \
+  --top-p 0.9 \
+  --repeat-penalty 1.05 \
+  --presence-penalty 0.0 \
+  --reasoning off \
+  --reasoning-budget 0 \
+  > ~/llama-server.log 2>&1 &

@@ -1,4 +1,4 @@
-[[ -f "$HOME/scripts/shell/it2.sh" ]] && source "$HOME/scripts/shell/it2.sh"
+[[ -f "$HOME/scripts/shell/macos/it2.sh" ]] && source "$HOME/scripts/shell/macos/it2.sh"
 [[ -f "$HOME/scripts/shell/macos/brew-steep.sh" ]] && source "$HOME/scripts/shell/macos/brew-steep.sh"
 [[ -f "$HOME/scripts/shell/macos/goop.sh" ]] && source "$HOME/scripts/shell/macos/goop.sh"
 [[ -f "$HOME/scripts/shell/macos/clam.sh" ]] && source "$HOME/scripts/shell/macos/clam.sh"
@@ -20,3 +20,5 @@ alias osastorm="open -a /System/Applications/Utilities/Script\ Editor.app/Conten
 alias osa="osascript"
 alias vlc="open -a '$HOME/Library/Developer/Xcode/DerivedData/vlcwrapper-dhdnggkvgrudmlfiinnergwixcxw/Build/Products/Debug/vlcwrapper.app'"
 
+# utilities
+alias restore-clamshell="~/scripts/swift/restore-clamshell"

@@ -1,8 +1,8 @@
 #!/bin/zsh
 
-# Directory containing your serve-*.sh scripts (defaults to home)
-SCRIPT_DIR="$HOME"
-SCRIPT_PATTERN="serve-*.sh"
+# Directory containing your serve-*.sh scripts
+SCRIPT_DIR="$HOME/scripts/config/llama.cpp-server/"
+SCRIPT_PATTERN="*.sh"
 
 # Find all matching scripts.
 # The '~' tells Zsh to evaluate the '*' inside the variable as a glob pattern!

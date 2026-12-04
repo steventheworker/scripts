@@ -21,7 +21,7 @@ GITEA_BASE="${GITEA_BASE:-http://localhost:3000}"
 GITEA_USER="${GITEA_USER:-}"
 GITEA_TOKEN="${GITEA_TOKEN:-}"
 HOUSE_HOST="${HOUSE_HOST:-house}"
-REMOTE_PARENT="${REMOTE_PARENT:-\$HOME/proj/gitea}"
+REMOTE_PARENT="${REMOTE_PARENT:-\$HOME/proj/apps}"
 
 die() { echo "house-clone: $*" >&2; exit 1; }
 
