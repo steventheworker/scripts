@@ -1,6 +1,7 @@
 alias reclaimRAM="~/scripts/shell/macos/reclaimRAM"
 alias undo-reclaimRAM="~/scripts/shell/macos/undo-reclaimRAM"
-alias kill-llama="~/scripts/shell/ai/kill-llama"
+alias kill-llama="~/scripts/shell/ai/kill-llama.sh"
+alias update-llama="~/scripts/shell/ai/update-llama.sh"
 alias llama-model="~/scripts/shell/ai/llama-model"
 alias "/model"="$HOME/scripts/shell/ai/ai-model"
 
