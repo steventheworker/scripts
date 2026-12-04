@@ -1,0 +1,4 @@
+# turn indexing on
+sudo mdutil -a -i on
+# erase index
+sudo mdutil -a -E

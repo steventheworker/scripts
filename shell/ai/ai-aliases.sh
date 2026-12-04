@@ -1,0 +1,22 @@
+alias reclaimRAM="~/scripts/shell/macos/reclaimRAM"
+alias undo-reclaimRAM="~/scripts/shell/macos/undo-reclaimRAM"
+alias kill-llama="~/scripts/shell/ai/kill-llama"
+alias llama-model="~/scripts/shell/ai/llama-model"
+alias "/model"="$HOME/scripts/shell/ai/ai-model"
+
+[[ -f "$HOME/scripts/shell/ai/a.sh" ]] && source "$HOME/scripts/shell/ai/a.sh"
+[[ -f "$HOME/scripts/shell/ai/pi-wrapper.sh" ]] && source "$HOME/scripts/shell/ai/pi-wrapper.sh"
+[[ -f "$HOME/scripts/shell/ai/goto.sh" ]] && source "$HOME/scripts/shell/ai/goto.sh"
+[[ -f "$HOME/scripts/shell/ai/gotomodel.sh" ]] && source "$HOME/scripts/shell/ai/gotomodel.sh"
+
+[[ -f "$HOME/scripts/shell/ai/sgptr.sh" ]] && source "$HOME/scripts/shell/ai/sgptr.sh"
+[[ -f "$HOME/scripts/shell/ai/gc.sh" ]] && source "$HOME/scripts/shell/ai/qc.sh"
+[[ -f "$HOME/scripts/shell/ai/qrm.sh" ]] && source "$HOME/scripts/shell/ai/qrm.sh"
+[[ -f "$HOME/scripts/shell/ai/qls.sh" ]] && source "$HOME/scripts/shell/ai/qls.sh"
+alias sgpt-model="~/.config/shell_gpt/sgpt-model.sh"
+alias sgptr-model="sgpt-model"
+alias qmodel="sgpt-model"
+alias q="sgpt"
+alias ql="qls"
+alias qcat="q --show-chat"
+

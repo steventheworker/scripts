@@ -1,0 +1,21 @@
+base="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents"
+cd "$base"
+
+export GIT_DIR=~/git/Obsidian-Vaults.git
+git status
+git add -A .
+git commit -m "routine sync"
+git push
+
+
+# Pull obsidian-tray.git for vaults that have the tray plugin
+for vault in */; do
+  vault="${vault%/}"
+  if [ -d "$base/$vault/.obsidian/plugins/obsidian-tray" ]; then
+    echo "--- $vault ---"
+    cd "$base/$vault/.obsidian/plugins/obsidian-tray"
+    export GIT_DIR=~/git/obsidian-tray.git
+    # assuming you've already commited your custom changes we update each vault tray plugin
+    git reset --hard HEAD
+  fi
+done

@@ -4,12 +4,12 @@
 #                 home Mac ("house") and launch it there.
 #
 # The remote host is reached through the existing SSH alias "house".  Apps are
-# stored under ~/Downloads/apps/<App>/<marketing-version>/<App.app>.
+# stored under ~/proj/apps/<App>/<marketing-version>/<App.app>.
 #
 set -euo pipefail
 
 REMOTE="house"
-REMOTE_APPS_SUBDIR="Downloads/apps"
+REMOTE_APPS_SUBDIR="proj/apps"
 
 # ---------------------------------------------------------------------------
 # Output helpers
@@ -87,7 +87,7 @@ Usage:
 
 The app bundle is transferred with rsync over SSH to:
 
-  ~/Downloads/apps/<App>/<CFBundleShortVersionString>/<App.app>
+  ~/proj/apps/<App>/<CFBundleShortVersionString>/<App.app>
 
 on the host reachable as `ssh house`.  Any running instance of the app is then
 terminated and the newly deployed copy is launched.

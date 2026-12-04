@@ -1,0 +1,42 @@
+#!/bin/sh
+# Install shared aliases and AI helpers for purp's Bash sessions.
+# purp is reached through the configured `ssh purp` host, not Tailscale.
+# This deliberately does not sync zsh configuration or any Pi configuration.
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+ssh purp 'mkdir -p "$HOME/.config/purp" "$HOME/.zshconfig/ai"'
+rsync -a "$script_dir/purp.bashrc" purp:~/.config/purp/purp.bashrc
+# Keep the model picker available, but preserve purp's own per-host model state.
+rsync -a --exclude='.DS_Store' --exclude='/settings' --exclude='/gotomodel' \
+  "$script_dir/" purp:~/.zshconfig/ai/
+
+# ShellGPT is installed separately; sync its profiles/config and adapt only
+# the absolute paths that are specific to this Mac account.
+ssh purp 'mkdir -p "$HOME/.config/shell_gpt" "$HOME/.cache/shell_gpt"'
+rsync -a --exclude='.DS_Store' "$HOME/.config/shell_gpt/" purp:~/.config/shell_gpt/
+ssh purp 'for file in "$HOME"/.config/shell_gpt/.sgptrc "$HOME"/.config/shell_gpt/*.sgptrc; do
+  [ -f "$file" ] || continue
+  sed -i \
+    -e "s|^CHAT_CACHE_PATH=.*|CHAT_CACHE_PATH=$HOME/.cache/shell_gpt/chat_cache|" \
+    -e "s|^CACHE_PATH=.*|CACHE_PATH=$HOME/.cache/shell_gpt/cache|" \
+    -e "s|/Users/super|$HOME|g" "$file"
+done'
+
+# Preserve the user's existing .bashrc, adding this managed source block once.
+ssh purp 'sh -s' <<'REMOTE'
+set -eu
+bashrc="$HOME/.bashrc"
+touch "$bashrc"
+if ! grep -Fq '# >>> purp-sync managed >>>' "$bashrc"; then
+  printf '\n' >> "$bashrc"
+  cat >> "$bashrc" <<'BASHRC'
+# >>> purp-sync managed >>>
+[ -r "$HOME/.config/purp/purp.bashrc" ] && . "$HOME/.config/purp/purp.bashrc"
+# <<< purp-sync managed <<<
+BASHRC
+fi
+REMOTE
+
+printf '%s\n' 'Synced Bash aliases and AI helpers to purp; Pi and zsh config were not changed.'

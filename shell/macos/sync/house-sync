@@ -1,0 +1,63 @@
+#!/bin/sh
+# Sync the host's config to the house (m1air).
+#
+# Run WITHOUT sudo: the remote side already uses sudo for /usr/local/bin. If
+# invoked with sudo anyway, drop back to the invoking user so ~ points at the
+# real home instead of /var/root (which silently syncs nothing).
+if [ "$(id -u)" = "0" ] && [ -n "${SUDO_USER:-}" ]; then
+  self=/usr/local/bin/house-sync
+  [ -x "$self" ] || self=$0
+  exec sudo -u "$SUDO_USER" "$self" "$@"
+fi
+
+# bin
+rsync -a --rsync-path="sudo rsync" \
+  /usr/local/bin/kill-llama \
+  /usr/local/bin/reclaimRAM \
+  /usr/local/bin/undo-reclaimRAM \
+  house:/usr/local/bin/
+
+# ai model manager + serve scripts: models.conf, ai-model, ai/small-models.txt,
+# and ai/serve/*.sh that /model runs (locally or over ssh to the other machine).
+rsync -a ~/.zshconfig/ai/ house:~/.zshconfig/ai/
+
+# sgpt
+rsync -a \
+  ~/.config/shell_gpt/*.sgptrc \
+  ~/.config/shell_gpt/sgpt-model.sh \
+  house:~/.config/shell_gpt/
+
+# pi
+rsync -a ~/.pi/agent/extensions/ house:~/.pi/agent/extensions/
+rsync -a ~/.pi/agent/skills/ house:~/.pi/agent/skills/
+# rsync -a ~/.pi/agent/prompts/ house:~/.pi/agent/prompts/
+
+rsync -a \
+  ~/.pi/agent/settings.json \
+  ~/.pi/agent/models.json \
+  ~/.pi/agent/models-store.json \
+  ~/.pi/agent/AGENTS.md \
+  house:~/.pi/agent/
+
+# zsh (ZDOTDIR) — config only, never history/sessions/caches
+rsync -a \
+  --exclude='.zsh_history' \
+  --exclude='.zsh_sessions/' \
+  --exclude='.zcompdump*' \
+  --exclude='.zcompcache/' \
+  --exclude='.DS_Store' \
+  --exclude='.git/' \
+  --exclude='.idea/' \
+  --exclude='.vscode/' \
+  --exclude='plugins/' \
+  ~/.zshconfig/ house:~/.zshconfig/
+
+# framebundle plugins
+rsync -a \
+  --exclude='.DS_Store' \
+  --exclude='.git/' \
+  --exclude='.idea/' \
+  --exclude='.vscode/' \
+  --exclude='.cache/' \
+  ~/Library/Application\ Support/PicoHook/Plugins/MyPluginPackage/ \
+  house:"~/Library/Application\ Support/PicoHook/Plugins/MyPluginPackage/"

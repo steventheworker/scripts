@@ -2,7 +2,7 @@ use AppleScript version "2.5"
 use framework "Foundation"
 use scripting additions
 
-property ROOT_DIR : "~/scripts/shell/login_scripts"
+property ROOT_DIR : "~/scripts/shell/macos/login_scripts"
 property rootDir : ""
 property lf : ASCII character 10
 

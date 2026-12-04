@@ -1,0 +1,102 @@
+#!/bin/zsh
+
+# Directory containing your serve-*.sh scripts (defaults to home)
+SCRIPT_DIR="$HOME"
+SCRIPT_PATTERN="serve-*.sh"
+
+# Find all matching scripts.
+# The '~' tells Zsh to evaluate the '*' inside the variable as a glob pattern!
+scripts=()
+for file in "$SCRIPT_DIR"/$~SCRIPT_PATTERN; do
+    [ -e "$file" ] || continue
+    scripts+=("$(basename "$file")")
+done
+
+if (( ${#scripts} == 0 )); then
+    echo "❌ No scripts matching '$SCRIPT_PATTERN' found in $SCRIPT_DIR"
+    exit 1
+fi
+
+# --- Interactive Arrow-Key Menu ---
+run_interactive_menu() {
+    local selected=1 # Zsh arrays are 1-indexed
+    local key=""
+    
+    # Hide cursor and ensure it restores on exit
+    tput civis
+    trap 'tput cnorm; echo ""; exit 1' INT TERM
+
+    echo "Use ⬆️ / ⬇️ arrow keys to select a model, then press Enter:"
+
+    # Print initial list
+    for ((i=1; i<=${#scripts}; i++)); do
+        if (( i == selected )); then
+            printf " \033[1;32m➔ %s\033[0m\n" "${scripts[i]}"
+        else
+            printf "   %s\n" "${scripts[i]}"
+        fi
+    done
+
+    while true; do
+        # Read a single keypress in Zsh
+        read -r -k 1 -s key
+
+        if [[ "$key" == $'\e' ]]; then
+            # Read the rest of the escape sequence (up to 2 chars, with a 0.1s timeout)
+            read -r -k 2 -s -t 0.1 key
+            if [[ "$key" == "[A" ]]; then # Up arrow
+                ((selected--))
+                if (( selected < 1 )); then selected=${#scripts}; fi
+            elif [[ "$key" == "[B" ]]; then # Down arrow
+                ((selected++))
+                if (( selected > ${#scripts} )); then selected=1; fi
+            fi
+        elif [[ "$key" == "" || "$key" == $'\n' ]]; then # Enter key
+            break
+        fi
+
+        # Move cursor back up only by the number of scripts
+        for ((i=1; i<=${#scripts}; i++)); do
+            tput cuu1
+        done
+        printf "\r"
+
+        # Redraw list
+        for ((i=1; i<=${#scripts}; i++)); do
+            if (( i == selected )); then
+                printf " \033[1;32m➔ %s\033[0m\033[K\n" "${scripts[i]}"
+            else
+                printf "   %s\033[K\n" "${scripts[i]}"
+            fi
+        done
+    done
+
+    tput cnorm
+    return $selected
+}
+
+# --- Main Execution ---
+run_interactive_menu
+choice_idx=$?
+
+selected_script="${scripts[choice_idx]}"
+printf "\n🚀 Selected: \033[1;34m%s\033[0m\n" "$selected_script"
+
+# 1. Kill any existing llama-server running
+kill-llama
+
+# 2. Run the chosen script
+echo "🏃 Starting $selected_script..."
+chmod +x "$SCRIPT_DIR/$selected_script"
+
+# Execute script in background
+cd "$SCRIPT_DIR" || exit
+./"$selected_script"
+
+echo "🎉 Done! Checking log in a second..."
+sleep 2
+if [ -f "$HOME/llama-server.log" ]; then
+    tail -n 10 "$HOME/llama-server.log"
+    echo "tail -f ~/llama-server.log"
+fi
+

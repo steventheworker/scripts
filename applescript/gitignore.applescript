@@ -6,19 +6,31 @@ property ROOT_DIR : "~/git/.gitignore"
 property rootDir : ""
 property lf:  ASCII character 10
 
-main()
 
-on main()
+on run argv
+	main(argv)
+end run
+
+on main(argv)
 	if ROOT_DIR starts with "~" then
 		set rootDir to POSIX path of (path to home folder) & (text 2 thru -1 of ROOT_DIR)
 	else
 		set rootDir to POSIX path of ROOT_DIR
 	end if
+
+	set saveDirectory to missing value
+	set terminalMode to false
+
+	if (count of argv) > 0 then
+		set terminalMode to true
+		set saveDirectory to my resolveSaveDirectory(item 1 of argv)
+	end if
+
 	set allFiles to my listGitignoreFiles(rootDir)
 	set selectedFiles to {}
 	set unselectedFiles to allFiles
 	set errMsg to ""
-	
+
 	repeat
 		set dialogText to my renderDialog(errMsg, selectedFiles, unselectedFiles)
 		try
@@ -27,10 +39,10 @@ on main()
 		on error number -128
 			exit repeat
 		end try
-		
+
 		if userInput is "" then exit repeat
 		set errMsg to ""
-		
+
 		if userInput contains " " then
 			set inputTokens to words of userInput
 			if (count of inputTokens) is 2 then
@@ -93,13 +105,38 @@ on main()
 				end if
 			end if
 		end if
-		
 	end repeat
-	
+
 	if (count of selectedFiles) > 0 then
-		my saveSelectedTemplates(selectedFiles, rootDir)
+		set resultMessage to my saveSelectedTemplates(selectedFiles, rootDir, saveDirectory, terminalMode)
+		if terminalMode and resultMessage is not missing value then
+			return resultMessage
+		end if
 	end if
 end main
+
+on resolveSaveDirectory(inputPath)
+	set expandedPath to inputPath as text
+
+	if expandedPath is "." then
+		set expandedPath to do shell script "pwd -P"
+	else if expandedPath begins with "~/" then
+		set expandedPath to POSIX path of (path to home folder) & (text 3 thru -1 of expandedPath)
+	else if expandedPath is "~" then
+		set expandedPath to POSIX path of (path to home folder)
+	else if expandedPath does not start with "/" then
+		error "err: relative paths other than '.' are not supported"
+	end if
+
+	try
+		set resolvedPath to do shell script "test -d " & quoted form of expandedPath & " && test -w " & quoted form of expandedPath & " && cd " & quoted form of expandedPath & " && pwd -P"
+	on error
+		error "err: invalid or unwritable directory: " & inputPath
+	end try
+
+	return resolvedPath
+end resolveSaveDirectory
+
 
 on listGitignoreFiles(rootPath)
 	set cmd to "find " & quoted form of rootPath & " -type f -name '*.gitignore' | sort"
@@ -127,11 +164,11 @@ end displayNameForPath
 
 on renderDialog(errMsg, selectedFiles, unselectedFiles)
 	set outLines to {}
-	
+
 	if errMsg is not "" then set end of outLines to errMsg
-	
+
 	set end of outLines to ("ROOT_DIR: " & ROOT_DIR & lf)
-	
+
 	if (count of selectedFiles) is 0 then
 		log "0 selected" # set end of outLines to "  (none)"
 	else
@@ -139,7 +176,7 @@ on renderDialog(errMsg, selectedFiles, unselectedFiles)
 			set end of outLines to ((i as string) & ". [x] " & (item i of selectedFiles))
 		end repeat
 	end if
-	
+
 	set selectedCount to count of selectedFiles
 	if (count of unselectedFiles) is 0 then
 		log "0 unselected" # set end of outLines to "  (none)"
@@ -149,28 +186,47 @@ on renderDialog(errMsg, selectedFiles, unselectedFiles)
 			set end of outLines to ((displayIndex as string) & ". [ ] " & (item i of unselectedFiles))
 		end repeat
 	end if
-	
+
 	set end of outLines to ""
 	set end of outLines to "Enter a continuous unselected index to select it."
 	set end of outLines to "Enter '-i' to untoggle selected index i."
 	set end of outLines to "Enter 'i j' to swap two selected indices."
 	set end of outLines to "Empty input exits."
-	
+
 	return my joinLines(outLines)
 end renderDialog
 
-on saveSelectedTemplates(selectedFiles, rootPath)
-	try
-		set saveFolder to choose folder with prompt "Choose a folder to save the concatenated .gitignore file:"
-	on error number -128
-		return
-	end try
-	set savePath to (POSIX path of saveFolder) & ".gitignore"
+
+on saveSelectedTemplates(selectedFiles, rootPath, saveDirectory, terminalMode)
+	if terminalMode is false then
+		try
+			set saveFolder to choose folder with prompt "Choose a folder to save the concatenated .gitignore file:"
+		on error number -128
+			return
+		end try
+		set saveDirectory to POSIX path of saveFolder
+	end if
+
+	if saveDirectory does not end with "/" then
+		set saveDirectory to saveDirectory & "/"
+	end if
+
+	set savePath to saveDirectory & ".gitignore"
 	set outText to my buildGitignoreOutput(selectedFiles, rootPath)
 	set nsText to current application's NSString's stringWithString:outText
-	nsText's writeToFile:savePath atomically:true encoding:(current application's NSUTF8StringEncoding) |error|:(missing value)
-	display dialog "Saved .gitignore to: " & savePath buttons {"OK"} default button "OK"
+	set writeResult to nsText's writeToFile:savePath atomically:true encoding:(current application's NSUTF8StringEncoding) |error|:(missing value)
+
+	if writeResult as boolean is false then
+		error "err: failed to write " & savePath
+	end if
+
+	if terminalMode then
+		return "Saved .gitignore to: " & savePath
+	else
+		display dialog "Saved .gitignore to: " & savePath buttons {"OK"} default button "OK"
+	end if
 end saveSelectedTemplates
+
 
 on buildGitignoreOutput(selectedFiles, rootPath)
 	# set lf to ASCII character 10
@@ -182,7 +238,7 @@ on buildGitignoreOutput(selectedFiles, rootPath)
 		set end of tocLines to ("# " & i & ". " & fileName)
 	end repeat
 	set outText to my joinTexts(tocLines, lf) & lf & lf
-	
+
 	set i to 0
 	repeat with relPath in selectedFiles
 		set i to i + 1
@@ -193,7 +249,7 @@ on buildGitignoreOutput(selectedFiles, rootPath)
 		set outText to outText & my normalizeLineEndings(fileText, lf)
 		set outText to outText & lf & lf
 	end repeat
-	
+
 	return outText
 end buildGitignoreOutput
 

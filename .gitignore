@@ -1,7 +1,17 @@
+steviaOS/
 shell/login_Scripts/login_script_picker.composite.sh
-applescript/private/
 .compiled/
 **/*.scpt
+
+# private scripts
+py/private/
+applescript/private/
+swift/private/
+obj-c/private/
+shell/private/
+.pi/extensions/private*/
+.pi/skills/private*/
+
 # Table of contents:
 # —————————————————
 # python.gitignore

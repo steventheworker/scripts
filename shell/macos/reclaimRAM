@@ -1,0 +1,109 @@
+# launchctl bootout gui/$UID ...
+osascript -e 'tell application "Finder" to quit' # removes finder from cmd+tab switcher (might depend on terminal command enabling Finder->Quit in menubar)
+
+# pkill -f Karabiner && pkill -f karabiner
+# pkill Karabiner-NotificationWindow
+
+pkill -x LuLu
+# pkill -f com.objective-see.lulu.extension
+pkill -x Tailscale
+# pkill -f io.tailscale.ipn.macsys.network-extension
+pkill -f 'uFocus macOS QuickLook'
+
+# MyApps
+pkill DockAltTab
+pkill 'Dock Exposé'
+pkill 'Dock Profiles'
+pkill screenhook
+pkill MacTabletMode
+pkill Recents
+pkill AutoScroll
+
+# background processes
+pkill -x AltTab
+pkill -f alt-tab-macos
+pkill -f Alfred
+pkill -f Mos
+pkill -f jetbrains-toolbox
+pkill -x Stats
+pkill -f BetterTouchTool
+pkill -x ScreenHint
+pkill -x "Pure Paste"
+
+# skipped:
+# web servers
+# docker containers
+# browsers
+
+pkill -x shazamd
+
+pkill -f Weather
+pkill -f News
+pkill -f Journal
+pkill -f Widget
+pkill maild
+
+# siri / intelligence
+pkill -f siri
+pkill -f siriactionsd
+pkill -f intelligence
+pkill -f mlhostd
+pkill -f mlruntimed
+pkill -f intelligenceplatformd
+pkill -f intelligencecontextd
+pkill -f intelligencetasksd
+pkill -f privatecloudcomputed
+pkill -f textunderstandingd
+pkill -f naturallanguaged
+pkill -f localspeechrecognition
+pkill -f AppleIntelligence
+pkill -f ContextService
+pkill -f voice_shortcut_assistant
+pkill -f VoiceShortcuts
+
+# turn off indexing
+sudo mdutil -a -i off
+pkill mdworker
+pkill mds
+pkill corespotlightd
+pkill managedcorespotlightd
+pkill mds_stores
+pkill corespotlightd
+pkill managedcorespotlightd
+pkill -f Spotlight
+
+# icloud
+pkill bird
+pkill cloudphotod
+pkill com.apple.iCloudHelper
+pkill mapssyncd
+pkill appleaccountd
+
+# optional:
+pkill -f duet
+pkill suggestd
+pkill knowledge-agent
+pkill proactiveeventtrackerd
+
+# CoreDuet / Knowledge Agents
+pkill -f duet
+pkill -f coreduet
+pkill -f duetexpertd
+pkill -f knowledge-agent
+pkill -f coremacprocland
+
+
+# Heavy CoreOS Media/Sharing Services (Safe to kill when headless)
+pkill -f REMD
+pkill -f sharingd
+pkill -f RapportDaemon
+pkill -f bluetoothd
+pkill -f AirPlayXPCHelper
+pkill -f homed
+
+# Force a deeper memory compression/purge cycle
+sudo purge
+
+# completely disable gui (restore `sudo launchctl bootstrap gui/$UID`)
+# sudo launchctl bootout gui/$UID
+

@@ -1,0 +1,26 @@
+# bin
+# rsync -a -e "ssh -t" --rsync-path="sudo rsync" \
+#  /usr/local/bin/sgpt-model \
+#  fedora:/usr/local/sbin/
+
+# sgpt
+rsync -a \
+  ~/.config/shell_gpt/*.sgptrc \
+  ~/.config/shell_gpt/sgpt-model.sh \
+  fedora:~/.config/shell_gpt/
+
+# pi
+rsync -a ~/.pi/agent/extensions/ fedora:~/.pi/agent/extensions/
+rsync -a ~/.pi/agent/skills/ fedora:~/.pi/agent/skills/
+# rsync -a ~/.pi/agent/prompts/ fedora:~/.pi/agent/prompts/
+
+rsync -a \
+  ~/.pi/agent/settings.json \
+  ~/.pi/agent/models.json \
+  ~/.pi/agent/models-store.json \
+  ~/.pi/agent/AGENTS.md \
+  fedora:~/.pi/agent/
+
+rsync -a \
+  ~/scripts/shell/macos/sync/house-clone \
+  fedora:~/scripts/shell/macos/sync/house-clone

@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# house-clone — put a Gitea repo on the "house" SSH host as a real git checkout.
+#
+# Usage:  house-clone <owner>/<repo>      e.g.  house-clone steve/Dock-Expose
+#
+# house is not allowed to reach this machine's Gitea directly, so the repo is
+# cloned locally and the files are streamed over SSH with tar.
+#
+#   * destination missing -> seed a full clone (including .git) on house
+#   * destination exists  -> commit any pending local changes on house first,
+#                            then replace every working file (keeping .git).
+#                            The upstream updates remain visible as a diff.
+#
+# Credentials: the Gitea username defaults to <owner>; override with GITEA_USER.
+# Set GITEA_TOKEN to skip the password prompt entirely. The password (or token)
+# is asked once per run on the terminal, never in a GUI dialog.
+
+set -euo pipefail
+
+GITEA_BASE="${GITEA_BASE:-http://localhost:3000}"
+GITEA_USER="${GITEA_USER:-}"
+GITEA_TOKEN="${GITEA_TOKEN:-}"
+HOUSE_HOST="${HOUSE_HOST:-house}"
+REMOTE_PARENT="${REMOTE_PARENT:-\$HOME/proj/gitea}"
+
+die() { echo "house-clone: $*" >&2; exit 1; }
+
+repo="${1:-}"
+[[ -n "$repo" ]] || die "usage: house-clone <owner>/<repo>   e.g. house-clone steve/Dock-Expose"
+[[ "$repo" == */* ]] || die "expected <owner>/<repo>, got '$repo'"
+
+repo="${repo%.git}"
+name="${repo##*/}"
+url="${GITEA_BASE}/${repo}.git"
+remote_dir="${REMOTE_PARENT}/${name}"
+
+gitea_user="${GITEA_USER:-${repo%%/*}}"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# --- credentials --------------------------------------------------------------
+# git falls back to SSH_ASKPASS (gnome-ssh-askpass on this box) as soon as no
+# askpass is configured, which pops a GUI prompt on the desktop's display —
+# invisible when this script runs inside an ssh session. Point GIT_ASKPASS at a
+# shim instead: it fills in the username itself and asks for the password on the
+# controlling terminal. Answered once, then cached for the rest of the run.
+askpass="$tmp/askpass"
+cache="$tmp/pass"
+
+cat >"$askpass" <<'ASKPASS'
+#!/usr/bin/env bash
+prompt="${1:-}"
+case "$prompt" in
+  [Uu]sername*)
+    printf '%s\n' "$HOUSE_CLONE_USER"
+    ;;
+  *)
+    if [[ -n "${HOUSE_CLONE_TOKEN:-}" ]]; then
+      printf '%s\n' "$HOUSE_CLONE_TOKEN"
+    elif [[ -s "$HOUSE_CLONE_CACHE" ]]; then
+      cat "$HOUSE_CLONE_CACHE"
+    elif [[ -r /dev/tty ]]; then
+      printf '%s' "$prompt" >/dev/tty
+      IFS= read -r -s pass < /dev/tty || { printf '\n' >/dev/tty; exit 1; }
+      printf '\n' >/dev/tty
+      (umask 077; printf '%s\n' "$pass" > "$HOUSE_CLONE_CACHE")
+      printf '%s\n' "$pass"
+    else
+      echo "house-clone: no terminal for the password prompt; set GITEA_TOKEN" >&2
+      exit 1
+    fi
+    ;;
+esac
+ASKPASS
+chmod 700 "$askpass"
+
+gitea_git() {
+  HOUSE_CLONE_USER="$gitea_user" \
+  HOUSE_CLONE_TOKEN="$GITEA_TOKEN" \
+  HOUSE_CLONE_CACHE="$cache" \
+  GIT_ASKPASS="$askpass" \
+  SSH_ASKPASS="$askpass" \
+    git "$@"
+}
+
+gitea_git ls-remote "$url" >/dev/null 2>&1 \
+  || die "cannot reach repo (or credentials rejected): $url"
+
+echo "==> cloning $url"
+gitea_git clone --quiet "$url" "$tmp/repo"
+src="$tmp/repo"
+
+ssh "$HOUSE_HOST" "mkdir -p \"${REMOTE_PARENT}\"" || die "cannot prepare remote directory on ${HOUSE_HOST}"
+
+if ssh "$HOUSE_HOST" "[ -d \"${remote_dir}/.git\" ]"; then
+  echo "==> existing checkout found; committing local changes first"
+  ssh "$HOUSE_HOST" "cd \"${remote_dir}\" && git add -A && if git diff --cached --quiet; then echo '    (no local changes to commit)'; else git commit -q -m 'house-clone: local changes before sync $(date '+%Y-%m-%d %H%M%S')'; echo '    committed local changes'; fi" \
+    || die "failed to commit local changes on ${HOUSE_HOST}"
+
+  echo "==> replacing working files (keeping .git)"
+  ssh "$HOUSE_HOST" "cd \"${remote_dir}\" && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +" \
+    || die "failed to clear working files on ${HOUSE_HOST}"
+  tar -C "$src" --exclude='./.git' -cf - . | ssh "$HOUSE_HOST" "cd \"${remote_dir}\" && tar -xf -" \
+    || die "failed to copy files to ${HOUSE_HOST}"
+
+  echo "==> done."
+  echo "    Review the upstream updates with:"
+  echo "      ssh ${HOUSE_HOST} 'cd ${remote_dir} && git diff'"
+else
+  echo "==> no existing checkout; seeding fresh clone at ${HOUSE_HOST}:${remote_dir}"
+  tar -C "$src" -cf - . | ssh "$HOUSE_HOST" "mkdir -p \"${remote_dir}\" && cd \"${remote_dir}\" && tar -xf -" \
+    || die "failed to copy files to ${HOUSE_HOST}"
+  echo "==> done."
+fi
