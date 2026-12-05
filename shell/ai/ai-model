@@ -6,7 +6,8 @@
 # non-interactive verbs (`list`, `get`, `set`, `ensure`, `sync-models`) are what
 # skills call so model ids live in config instead of being hardcoded.
 #
-# Registry:  config/models.conf   — model id | machine | launcher script
+# Registry:  config/models.conf   — provider/model-id | launcher script
+#            provider is also the key in AI_MACHINES
 # Launchers: config/llama.cpp-server/ — source of truth for serving flags
 # State:     config/ai-settings   — key|model task selections, including goto
 #            ~/.pi/agent/settings.json      — pi default model
@@ -56,7 +57,7 @@ load_registry() {
   local -A seen
   for row in "${AI_MACHINES[@]}"; do
     split_row "$row"
-    if (( ${#f} < 3 || ${#f} > 4 )) || [[ -z "$f[1]" || -z "$f[3]" ]]; then
+    if (( ${#f} < 3 || ${#f} > 4 )) || [[ -z "$f[1]" || "$f[1]" == */* || -z "$f[3]" ]]; then
       err "invalid machine row (name|ssh target|host[|remote launcher directory]): $row"
       return 1
     fi
@@ -66,11 +67,14 @@ load_registry() {
   seen=()
   for row in "${AI_MODELS[@]}"; do
     split_row "$row"
-    if (( ${#f} != 3 )) || [[ "$f[1]" != ?*/* || -z "${f[1]#*/}" || -z "$f[2]" || -z "$f[3]" ]]; then
-      err "invalid model row (provider/model-id|machine|script): $row"
+    if (( ${#f} != 2 )) || [[ "$f[1]" != ?*/* || -z "${f[1]#*/}" || -z "$f[2]" ]]; then
+      err "invalid model row (provider/model-id|script): $row"
       return 1
     fi
-    machine_row "$f[2]" >/dev/null || { err "unknown machine in: $row"; return 1; }
+    machine_row "${f[1]%%/*}" >/dev/null || {
+      err "unknown provider '${f[1]%%/*}' in: $row — add a matching name to AI_MACHINES"
+      return 1
+    }
     if [[ -n "${seen[$f[1]]:-}" ]]; then
       err "duplicate model ID: $f[1] — give each launcher a unique ID and matching --alias"
       return 1
@@ -113,8 +117,6 @@ model_rows() { # <model-id> -> matching registry rows
   return 0
 }
 
-model_machine() { model_rows "$1" | head -1 | cut -d'|' -f2; }
-
 machine_endpoint() { # <machine> <port>
   local host
   if is_local_machine "$1"; then
@@ -137,14 +139,13 @@ model_endpoint() {
     [[ -n "$resolved" ]] && id="$resolved"
   fi
   is_local_model "$id" || return 1
-  local row; row="$(model_rows "$id" | head -1)"
-  split_row "$row"
-  local machine="$f[2]" script="$f[3]"
+  split_row "$(model_rows "$id")"
+  local machine="${id%%/*}" script="$f[2]"
   read_metadata "$script" "$id" || return 1
   machine_endpoint "$machine" "$meta[4]"
 }
 
-model_variants() { model_rows "$1" | cut -d'|' -f3; }
+model_variants() { model_rows "$1" | cut -d'|' -f2; }
 
 is_local_model() { [[ -n "$(model_rows "$1")" ]]; }
 
@@ -184,9 +185,9 @@ running_local_model() {
   local -A running
   for row in "${AI_MODELS[@]}"; do
     split_row "$row"
-    is_local_machine "$f[2]" || continue
     id="$f[1]"
-    read_metadata "$f[3]" "$id" || return 1
+    is_local_machine "${id%%/*}" || continue
+    read_metadata "$f[2]" "$id" || return 1
     port="$meta[4]"
     if (( ! ${+running[$port]} )); then
       running[$port]="$(curl -fsS --max-time 3 "http://127.0.0.1:${port}/v1/models" 2>/dev/null)" || running[$port]='{}'
@@ -311,13 +312,12 @@ pick() { # reads "display<TAB>value" lines, prints chosen value
 }
 
 pick_model() {
-  local line id mach variants
+  local id script
   {
     while IFS= read -r id; do
       if is_local_model "$id"; then
-        mach="$(model_machine "$id")"
-        variants="$(model_variants "$id" | paste -sd, -)"
-        printf '%s  [%s: %s]\t%s\n' "$id" "$mach" "$variants" "$id"
+        script="$(model_variants "$id")"
+        printf '%s  [%s]\t%s\n' "$id" "$script" "$id"
       else
         printf '%s  [cloud]\t%s\n' "$id" "$id"
       fi
@@ -361,7 +361,7 @@ ensure_model() { # <model-id> [script]
     return 0 # cloud model — nothing to serve
   fi
   split_row "$(model_rows "$id")"
-  local machine="$f[2]" script="$f[3]"
+  local machine="${id%%/*}" script="$f[2]"
   # Retain the optional script argument for callers of the old interface, but
   # the unique model ID now selects the launcher without a second picker.
   if [[ -n "$want_variant" && "$want_variant" != "$script" ]]; then
@@ -432,12 +432,12 @@ ensure_model() { # <model-id> [script]
 # ---------------------------------------------------------------------------
 
 sync_models() {
-  # Provider names come from the model ID, never from machine-name conventions.
+  # The provider part of each model ID is its AI_MACHINES key.
   # One row per launcher: provider|model-id|context|reasoning|baseUrl
   local spec="" row id machine script host url
   for row in "${AI_MODELS[@]}"; do
     split_row "$row"
-    id="$f[1]"; machine="$f[2]"; script="$f[3]"
+    id="$f[1]"; machine="${id%%/*}"; script="$f[2]"
     read_metadata "$script" "$id" || return 1
     host="$(machine_host "$machine")" || return 1
     [[ "$host" == *:* && "$host" != \[*\] ]] && host="[$host]"
@@ -584,7 +584,8 @@ ai-model — manage ai model settings and their llama.cpp servers
   ai-model sync-models     regenerate local providers in models.json
 
 settings: pi.default goto wf.gatherer wf.implementer delegate release-notes server q
-config:   models.conf rows are provider/model-id|machine|script
+config:   models.conf rows are provider/model-id|script
+          each provider must match a name in AI_MACHINES
           each model ID is unique per provider and matches a launcher --alias
           ai-settings stores key|model selections, including goto
 env:      AI_CONFIG_DIR, AI_SERVE_DIR, AI_LOCAL_MACHINE, PI_CODING_AGENT_DIR

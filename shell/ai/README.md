@@ -43,17 +43,23 @@ to the separate small-model harness, not to model selection or serving.
    listening host if remote clients should connect; protect that endpoint.
    Run `chmod +x config/llama.cpp-server/my-model-q4.sh`.
 
-2. Add **only three fields** to `AI_MODELS` in `config/models.conf`:
+2. Add **two fields** to `AI_MODELS` in `config/models.conf`:
 
    ```zsh
-   "local_llama/MyModel-q4|local|my-model-q4.sh"
+   "local/MyModel-q4|my-model-q4.sh"
    ```
 
-   Configure the machine once in `AI_MACHINES`, e.g. `"local||127.0.0.1"` for
-   local-only use, or `"workstation|gpu-ssh-alias|192.168.1.50"` for a remote host.
-   Machine names and provider names are independent; neither needs an `air`
-   suffix or a `llamacpp_` prefix. The model ID after `/` must match the
-   launcher's `--alias`; give each configuration a distinct ID per provider.
+   **The provider is the machine key.** Configure it once in `AI_MACHINES`, e.g.
+   `"local||127.0.0.1"` for the example above. For a remote machine, a row like
+   `"gpu-box|gpu-ssh-alias|192.168.1.50"` is referenced as
+   `"gpu-box/MyModel-q4|my-model-q4.sh"`. SSH targets and hosts can differ from
+   the key; the provider must match the first field exactly.
+
+   The model ID after the first `/` must match the launcher's `--alias`;
+   give each configuration a distinct ID per provider. Unknown providers and
+   duplicate IDs report an error and abort sync without changing Pi's file.
+   Cloud providers selected from Pi do not need `AI_MACHINES` entries; this
+   requirement applies only to the local launcher inventory in `AI_MODELS`.
 
 3. Run `ai-model sync-models` (or `sync-models` after sourcing the aliases).
    Open Pi's `/model` again to reload its configuration.
@@ -63,8 +69,8 @@ port. Its filename labels the configuration in the shell picker; there is no
 separate `variant` field or second variant menu. Each ID selects one launcher:
 
 ```sh
-ai-model variants local_llama/MyModel-q4  # show its script filename
-ai-model ensure local_llama/MyModel-q4   # start/reuse that configuration
+ai-model variants local/MyModel-q4  # show its script filename
+ai-model ensure local/MyModel-q4    # start/reuse that configuration
 ```
 
 The old optional script argument to `ensure` is still accepted, but must match
@@ -94,10 +100,12 @@ unless explicitly disabled by `--reasoning off`, `--reasoning-budget 0`, or
 `--reasoning off` for a non-reasoning model. A filename containing `think` does
 not override the flags.
 
-Sync validates all rows/metadata before writing. Missing launchers, invalid
-values, duplicate IDs, mismatched aliases, or multiple endpoints under one
-provider cause a failure without replacing `models.json`. A first sync can
-create that file and missing providers.
+Sync validates all rows/metadata before writing. Unknown providers, missing
+launchers, invalid values, duplicate IDs, mismatched aliases, or multiple
+endpoints under one provider cause a failure without replacing `models.json`.
+Each machine key represents one serving endpoint; for multiple ports on the
+same physical host, register separate keys pointing at that host.
+A first sync can create the file and missing providers.
 Existing provider URLs, credentials, headers, compatibility options, and model
 extras are preserved; cloud providers are untouched. If you change an existing
 provider's host/port, update its `baseUrl` in Pi too (it may intentionally point
@@ -113,11 +121,11 @@ settings; it no longer merges their capabilities.
 For compatibility, existing base IDs stay with the first/default launcher;
 additional configurations get suffixes. For example:
 
-- `llamacpp_m4/Ling-3.0-tiny` → `m4air-ling-tiny.sh` (140000 context, no reasoning).
-- `llamacpp_m4/Ling-3.0-tiny-think` → `m4air-ling-tiny-think.sh` (65536, reasoning).
-- `llamacpp_m1/Qwen4-35b-a3b` → IQ1; `llamacpp_m1/Qwen4-35b-a3b-iq3` → IQ3.
+- `m4/Ling-3.0-tiny` → `m4air-ling-tiny.sh` (140000 context, no reasoning).
+- `m4/Ling-3.0-tiny-think` → `m4air-ling-tiny-think.sh` (65536, reasoning).
+- `m1/Qwen4-35b-a3b` → IQ1; `m1/Qwen4-35b-a3b-iq3` → IQ3.
 
-Existing task choices remain valid. Base IDs are concrete configurations now,
+Base IDs are concrete configurations now,
 not families that require another choice. `ensure` and the running-model display
 match exact API IDs/aliases rather than the GGUF basename, so configurations
 sharing the same GGUF can be distinguished. Changes to flags *under the same
@@ -127,8 +135,8 @@ To try it:
 
 ```sh
 ai-model sync-models
-ai-model ensure llamacpp_m4/Ling-3.0-tiny-think
-# In Pi, open /model and select llamacpp_m4/Ling-3.0-tiny-think.
+ai-model ensure m4/Ling-3.0-tiny-think
+# In Pi, open /model and select m4/Ling-3.0-tiny-think.
 ```
 
 Update launcher copies on remote serving machines first. A running server
@@ -146,7 +154,7 @@ shell code, and there are **no model defaults compiled into the helpers**.
 
 ```sh
 ai-model get wf.gatherer
-ai-model set wf.gatherer local_llama/MyModel-q4
+ai-model set wf.gatherer local/MyModel-q4
 ai-model set delegate deepseek/deepseek-v4-flash
 ```
 
@@ -159,17 +167,33 @@ has that file, choose its replacement with `ai-model set goto <provider/model-id
 and remove the old file. An existing `goto` row in `ai-settings` is authoritative;
 a stale legacy file cannot override it.
 
+### Upgrading the registry
+
+Old three-field rows (`provider/model-id|machine|script`) are rejected, not
+silently reinterpreted. Make the provider match an `AI_MACHINES` key and remove
+the redundant middle field.
+
+The shipped provider keys are now `m1` and `m4`. If upgrading from
+`llamacpp_m1/...` / `llamacpp_m4/...`, update task selections to `m1/...` / `m4/...`
+without changing the model part. Sync creates the new provider entries but
+intentionally does **not** delete unrelated/old providers or rewrite Pi's
+selections. Remove retired provider entries from Pi's `models.json` yourself
+when no longer needed, and reselect its default under the new provider if needed.
+
 ## Paths and machine detection
 
 - `AI_CONFIG_DIR`: defaults to this checkout's `config/`.
 - `AI_SERVE_DIR`: defaults to `$AI_CONFIG_DIR/llama.cpp-server`.
 - `PI_CODING_AGENT_DIR`: Pi's agent directory (default `~/.pi/agent`).
 - `AI_LOCAL_MACHINE`: optional registry-name override for local detection.
-  Otherwise macOS ComputerName or the system hostname is used. Registry names
-  `local` and `localhost` always mean this machine.
+  Otherwise macOS ComputerName or the system hostname is used. When using short
+  keys rather than hostnames, set `export AI_LOCAL_MACHINE=m4` on m4air and
+  `export AI_LOCAL_MACHINE=m1` on m1air (for the shipped registry). SSH aliases
+  are not used to guess which machine is local. Registry names `local` and
+  `localhost` always mean this machine.
 - An optional fourth machine field sets the remote launcher directory, absolute
   or relative to the remote home, e.g.
-  `"workstation|gpu-ssh-alias|192.168.1.50|repos/scripts/config/llama.cpp-server"`.
+  `"gpu-box|gpu-ssh-alias|192.168.1.50|repos/scripts/config/llama.cpp-server"`.
   Without it, the local checkout's home-relative path is mirrored remotely.
   SSH aliases must be explicitly listed in `~/.ssh/config` for auto-launch.
 

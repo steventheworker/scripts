@@ -32,15 +32,15 @@ serving() { jq -n --arg id "$1" '{data:[{id:$id}]}' > "$MODELS_STATE"; }
 
 cat > "$AI_CONFIG_DIR/models.conf" <<'EOF'
 AI_MACHINES=(
-  "linux-gpu|gpu-alias|gpu.example|tools/serve dir"
-  "serverair|other-alias|other.example"
+  "custom_gpu|gpu-alias|gpu.example|tools/serve dir"
+  "explicit_provider|other-alias|other.example"
   "local||127.0.0.1"
 )
 AI_MODELS=(
-  "custom_gpu/vendor/Example|linux-gpu|quant four.sh"
-  "custom_gpu/vendor/Example-think|linux-gpu|think.sh"
-  "explicit_provider/Other|serverair|other.sh"
-  "desktop/Local|local|local.sh"
+  "custom_gpu/vendor/Example|quant four.sh"
+  "custom_gpu/vendor/Example-think|think.sh"
+  "explicit_provider/Other|other.sh"
+  "local/Local|local.sh"
 )
 EOF
 cp "$AI_CONFIG_DIR/models.conf" "$tmp/registry"
@@ -102,6 +102,14 @@ done
 printf 'local:%s\n' "$alias" >> "$LAUNCH_LOG"
 jq -n --arg id "$alias" '{data:[{id:$id}]}' > "$MODELS_STATE"
 EOF
+cat > "$tmp/bin/scutil" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+cat > "$tmp/bin/hostname" <<'EOF'
+#!/bin/sh
+printf '%s\n' "${TEST_HOSTNAME:-test-client}"
+EOF
 cat > "$tmp/bin/pgrep" <<'EOF'
 #!/bin/sh
 exit 1
@@ -114,22 +122,24 @@ chmod +x "$tmp/bin/"* "$serve/"*.sh
 print -r -- 'Host gpu-alias' > "$HOME/.ssh/config"
 serving vendor/Example
 
-# First sync: arbitrary hosts/provider names, distinct IDs, independent metadata.
+# Two-field rows: providers are machine keys, not SSH aliases or hostnames.
 "$ai" sync-models > /dev/null
-json_check '.providers | keys == ["custom_gpu", "desktop", "explicit_provider"]' 'provider IDs must not come from hostnames'
+json_check '.providers | keys == ["custom_gpu", "explicit_provider", "local"]' 'provider IDs must equal machine keys'
 json_check '.providers.custom_gpu | .baseUrl == "http://gpu.example:9009/v1" and .api == "openai-completions" and .apiKey == "llama.cpp"' 'new provider defaults'
 json_check '.providers.custom_gpu.models | sort_by(.id) == [
   {id:"vendor/Example", contextWindow:4096, reasoning:false, input:["text"]},
   {id:"vendor/Example-think", contextWindow:8192, reasoning:true, input:["text"]}
 ]' 'variants must not merge IDs or capabilities'
 json_check '.providers.explicit_provider | .baseUrl == "http://other.example:8080/v1" and .models[0].reasoning == false' 'default port, alias lists, and zero reasoning budget'
-json_check '.providers.desktop.models[0].reasoning == false' 'template disables reasoning'
+json_check '.providers.local.models[0].reasoning == false' 'template disables reasoning'
 equal "$("$ai" variants custom_gpu/vendor/Example)" 'quant four.sh' 'ID selects one script'
 equal "$("$ai" variants custom_gpu/vendor/Example-think)" 'think.sh' 'second configuration has its own ID'
 equal "$("$ai" models | grep -cxF custom_gpu/vendor/Example-think)" 1 'new ID is selectable exactly once'
 equal "$("$ai" endpoint custom_gpu/vendor/Example)" 'http://gpu.example:9009' 'remote port comes from launcher'
-equal "$(AI_LOCAL_MACHINE=linux-gpu "$ai" endpoint custom_gpu/vendor/Example)" 'http://127.0.0.1:9009' 'local machine override'
-equal "$("$ai" endpoint desktop/Local)" 'http://127.0.0.1:9010' 'empty SSH field on local machine'
+equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" endpoint custom_gpu/vendor/Example)" 'http://127.0.0.1:9009' 'local override uses the provider/machine key'
+equal "$(env -u AI_LOCAL_MACHINE TEST_HOSTNAME=CUSTOM_GPU "$ai" endpoint custom_gpu/vendor/Example)" 'http://127.0.0.1:9009' 'hostname detection matches the machine key case-insensitively'
+equal "$(env -u AI_LOCAL_MACHINE TEST_HOSTNAME=gpu-alias "$ai" endpoint custom_gpu/vendor/Example)" 'http://gpu.example:9009' 'SSH alias must not substitute for local machine key'
+equal "$("$ai" endpoint local/Local)" 'http://127.0.0.1:9010' 'local provider needs no hostname override'
 [[ ! -e "$METADATA_EXECUTED" && ! -e "$LAUNCH_LOG" ]] || fail 'metadata inspection executed a launcher'
 
 # Editing only a launcher refreshes only its own metadata.
@@ -155,6 +165,9 @@ json_check '.providers.custom_gpu.models[0] | .name == "Custom name" and .maxTok
 cp "$PI_CODING_AGENT_DIR/models.json" "$tmp/before.json"
 "$ai" sync-models > /dev/null
 unchanged
+equal "$("$ai" models | grep -cxF cloud/CloudModel)" 1 'cloud models need no AI_MACHINES entry'
+"$ai" ensure cloud/CloudModel
+[[ ! -e "$LAUNCH_LOG" ]] || fail 'cloud selection attempted a local launch'
 
 # Invalid metadata, aliases, IDs and endpoints cannot partially update Pi.
 cp "$serve/quant four.sh" "$tmp/launcher"
@@ -179,16 +192,37 @@ rm "$serve/quant four.sh"
 reject "$ai" sync-models
 unchanged
 cp "$tmp/launcher" "$serve/quant four.sh"
-print -r -- 'AI_MODELS+=("custom_gpu/vendor/Example|linux-gpu|think.sh")' >> "$AI_CONFIG_DIR/models.conf"
+print -r -- 'AI_MODELS+=("custom_gpu/vendor/Example|think.sh")' >> "$AI_CONFIG_DIR/models.conf"
 reject "$ai" sync-models
 [[ "$(<"$tmp/stderr")" == *'duplicate model ID'* ]] || fail 'duplicate IDs must not silently coalesce'
 unchanged
 cp "$tmp/registry" "$AI_CONFIG_DIR/models.conf"
-print -r -- 'AI_MODELS=("p/M|local|old-variant|local.sh|M.gguf|100|1")' >> "$AI_CONFIG_DIR/models.conf"
+print -r -- 'AI_MACHINES+=("custom_gpu|duplicate-alias|duplicate.example")' >> "$AI_CONFIG_DIR/models.conf"
 reject "$ai" sync-models
-[[ "$(<"$tmp/stderr")" == *'provider/model-id|machine|script'* ]] || fail 'legacy row diagnostic'
+[[ "$(<"$tmp/stderr")" == *'duplicate machine'* ]] || fail 'duplicate machine keys must fail clearly'
 unchanged
 cp "$tmp/registry" "$AI_CONFIG_DIR/models.conf"
+for unknown_provider in typo gpu-alias gpu.example cloud; do
+  print -r -- "AI_MODELS+=(\"$unknown_provider/vendor/Example|quant four.sh\")" >> "$AI_CONFIG_DIR/models.conf"
+  reject "$ai" sync-models
+  [[ "$(<"$tmp/stderr")" == *"unknown provider '$unknown_provider'"*AI_MACHINES* ]] || fail 'unknown provider must identify the missing AI_MACHINES key'
+  unchanged
+  reject env PI_CODING_AGENT_DIR="$tmp/no-pi" "$ai" sync-models
+  [[ ! -e "$tmp/no-pi" ]] || fail 'invalid provider created Pi output on first sync'
+  reject "$ai" ensure custom_gpu/vendor/Example
+  [[ ! -e "$LAUNCH_LOG" ]] || fail 'invalid registry attempted a launch'
+  cp "$tmp/registry" "$AI_CONFIG_DIR/models.conf"
+done
+for invalid_row in \
+  'local/Local|local|local.sh' \
+  'local/Local|local|old-variant|local.sh|Local.gguf|100|1' \
+  '/Local|local.sh' 'local/|local.sh' 'local/Local|' 'local/Local|local.sh|'; do
+  print -r -- "AI_MODELS=(\"$invalid_row\")" >> "$AI_CONFIG_DIR/models.conf"
+  reject "$ai" sync-models
+  [[ "$(<"$tmp/stderr")" == *'provider/model-id|script'* ]] || fail 'malformed or legacy row diagnostic'
+  unchanged
+  cp "$tmp/registry" "$AI_CONFIG_DIR/models.conf"
+done
 for invalid_json in 'not JSON' '{} {}'; do
   print -r -- "$invalid_json" > "$PI_CODING_AGENT_DIR/models.json"
   reject "$ai" sync-models
@@ -198,16 +232,16 @@ cp "$tmp/before.json" "$PI_CODING_AGENT_DIR/models.json"
 
 # Same GGUF, different aliases: ensure must switch, not claim already serving.
 reject "$ai" ensure custom_gpu/vendor/Example think.sh
-[[ "$(AI_LOCAL_MACHINE=linux-gpu "$ai" ensure custom_gpu/vendor/Example)" == 'already serving '* ]] || fail 'exact alias must be reused'
+[[ "$(AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/vendor/Example)" == 'already serving '* ]] || fail 'exact alias must be reused'
 [[ ! -e "$METADATA_EXECUTED" && ! -e "$LAUNCH_LOG" ]] || fail 'already-serving probe launched a model'
-AI_LOCAL_MACHINE=linux-gpu "$ai" ensure custom_gpu/vendor/Example-think > /dev/null
+AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/vendor/Example-think > /dev/null
 equal "$(tail -1 "$LAUNCH_LOG")" 'local:vendor/Example-think' 'same-GGUF variant must start its own launcher'
-equal "$(AI_LOCAL_MACHINE=linux-gpu "$ai" list | awk '/^llama.cpp server/ {print $NF}')" 'custom_gpu/vendor/Example-think' 'running display preserves full slash-containing API ID'
-AI_LOCAL_MACHINE=linux-gpu "$ai" ensure custom_gpu/vendor/Example > /dev/null
+equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" list | awk '/^llama.cpp server/ {print $NF}')" 'custom_gpu/vendor/Example-think' 'running display preserves full slash-containing API ID'
+AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/vendor/Example > /dev/null
 equal "$(tail -1 "$LAUNCH_LOG")" 'local:vendor/Example' 'ID prefix must not match another alias'
 cp "$LAUNCH_LOG" "$tmp/launched-before"
 print -r -- '{"data":[{"id":"compat","aliases":["vendor/Example"]}]}' > "$MODELS_STATE"
-[[ "$(AI_LOCAL_MACHINE=linux-gpu "$ai" ensure custom_gpu/vendor/Example)" == 'already serving '* ]] || fail 'API aliases array must be recognized'
+[[ "$(AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/vendor/Example)" == 'already serving '* ]] || fail 'API aliases array must be recognized'
 cmp -s "$LAUNCH_LOG" "$tmp/launched-before" || fail 'secondary-alias probe restarted the server'
 TEST_REMOTE_MODEL=vendor/Example-think "$ai" ensure custom_gpu/vendor/Example-think > /dev/null
 equal "$(tail -1 "$LAUNCH_LOG")" 'remote:vendor/Example-think' 'remote same-GGUF switch checks alias'
@@ -225,14 +259,14 @@ print -r -- 'cloud/StaleGoto' > "$AI_CONFIG_DIR/gotomodel"
 equal "$("$ai" get wf.gatherer)" 'cloud/CloudModel' 'settings source'
 equal "$("$ai" get literal)" '$(touch should-not-run)' 'settings must not be evaluated'
 equal "$("$ai" get goto)" 'custom_gpu/vendor/Example' 'ai-settings is authoritative for goto'
-"$ai" set goto desktop/Local
-equal "$("$ai" get goto)" 'desktop/Local' 'goto writes unified state'
-grep -qxF 'goto|desktop/Local' "$AI_CONFIG_DIR/ai-settings" || fail 'goto selection is not in ai-settings'
+"$ai" set goto local/Local
+equal "$("$ai" get goto)" 'local/Local' 'goto writes unified state'
+grep -qxF 'goto|local/Local' "$AI_CONFIG_DIR/ai-settings" || fail 'goto selection is not in ai-settings'
 [[ "$(<"$AI_CONFIG_DIR/gotomodel")" == 'cloud/StaleGoto' ]] || fail 'legacy file must not be written'
 rm "$AI_CONFIG_DIR/gotomodel"
 "$ai" set goto custom_gpu/vendor/Example-think
 [[ ! -e "$AI_CONFIG_DIR/gotomodel" ]] || fail 'set goto recreated retired file'
-"$ai" set wf.gatherer desktop/Local
+"$ai" set wf.gatherer local/Local
 "$ai" set wf.gatherer custom_gpu/vendor/Example
 equal "$(grep -c '^wf.gatherer|' "$AI_CONFIG_DIR/ai-settings")" 1 'state updates replace existing key'
 equal "$("$ai" endpoint wf.gatherer)" 'http://gpu.example:9009' 'endpoint accepts setting keys'
@@ -283,4 +317,9 @@ json_check '.providers.m1.models | any(.id == "Qwen3.6-14B" and .contextWindow =
 json_check '.providers.m1.models | any(.id == "Qwen3.6-27B-think" and .reasoning == false)' 'existing think launcher flags are preserved'
 equal "$(AI_CONFIG_DIR="$root/config" "$ai" variants m1/Qwen4-35b-a3b-iq3)" 'qwen4-35b-a3b-iq3.sh' 'IQ3 has its own ID/launcher'
 
-print 'PASS: distinct model IDs, alias-aware serving, unified goto settings, sync safety, and portable helpers'
+while IFS='|' read -r key model; do
+  [[ "$model" == (m1|m4)/* ]] || continue
+  [[ -n "$(AI_CONFIG_DIR="$root/config" "$ai" variants "$model")" ]] || fail "example selection is not registered: $model"
+done < "$root/config/ai-settings.example"
+
+print 'PASS: two-field registry, provider/machine validation, alias-aware serving, settings, and portable helpers'
