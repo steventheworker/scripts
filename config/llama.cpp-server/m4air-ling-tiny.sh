@@ -1,6 +1,7 @@
 #!/bin/bash
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Ling-3.0-tiny-Q6_K_L.gguf \
+  --alias Ling-3.0-tiny \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \

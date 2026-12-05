@@ -2,6 +2,7 @@
 
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf \
+  --alias Qwen4-35b-a3b-iq3 \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 1 \

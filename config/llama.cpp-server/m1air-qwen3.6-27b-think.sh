@@ -1,6 +1,7 @@
 #!/bin/bash
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Qwen3.6-27B-Q3_K_S.gguf \
+  --alias Qwen3.6-27B-think \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 1 \

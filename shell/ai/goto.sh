@@ -33,8 +33,8 @@ goto() {
     return 1
   fi
 
-  # Use the same selection/fallback as /model. If neither is configured, let
-  # Pi use its own default rather than hardcoding a model here.
+  # Read goto's selection from ai-settings, just like /model and gotomodel.
+  # If unset, let Pi use its own default rather than hardcoding a model here.
   goto_model="$("$ai_model" get goto 2>/dev/null)" || goto_model=""
 
   # Run Pi's actual interactive TUI in a detached, uniquely named tmux session.

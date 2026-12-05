@@ -9,6 +9,7 @@
 #   - MTP is left off: it OOMs at 64k and gives ~0-6% on Apple Silicon anyway.
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Dirk-Qwen3.8-27B-GSQ-RCO-IQ3_XXS.gguf \
+  --alias Dirk \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \

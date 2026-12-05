@@ -5,6 +5,7 @@
 # Sampling per the Swift model card (temp 1.0, no penalties). No MTP (OOMs at 64k, ~0 gain on Mac).
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_XXS.gguf \
+  --alias Swift \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \

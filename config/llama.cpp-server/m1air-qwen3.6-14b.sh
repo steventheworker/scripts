@@ -8,6 +8,7 @@
 # heavier than Swift's IQ3_XXS). 32768 fits comfortably and covers the 26k harness window.
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Qwen3.6-14B-A3B-FableVibes-Q6_K.gguf \
+  --alias Qwen3.6-14B \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \

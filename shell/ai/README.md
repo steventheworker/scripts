@@ -7,6 +7,21 @@ for the model picker; SSH is needed only for remote launches. The shipped
 Source `shell/ai/ai-aliases.sh` from wherever you cloned this repository. It
 resolves sibling scripts relative to itself, not `~/scripts`.
 
+## What belongs where?
+
+- **`config/models.conf`**: the inventory — which model IDs exist, their machines,
+  and their launcher scripts.
+- **`config/ai-settings`**: task choices — which model `goto`, the gatherer,
+  implementer, delegate, and release notes use. This is per-host and gitignored.
+- **`config/llama.cpp-server/`**: executable recipes — how each configuration runs.
+- **Pi's `models.json`**: generated integration output, not a second inventory
+  to maintain by hand. Pi's own `settings.json` still owns its default model.
+
+The split is inventory versus selections, not how frequently a file changes.
+`ai-settings.example` is only a starter, not another runtime settings layer.
+The separate `config/gotomodel` file is retired. `config/small-models.txt` belongs
+to the separate small-model harness, not to model selection or serving.
+
 ## Add a GGUF / serving configuration
 
 1. Create an executable launcher in `config/llama.cpp-server/`. For example,
@@ -16,6 +31,7 @@ resolves sibling scripts relative to itself, not `~/scripts`.
    #!/bin/sh
    nohup llama-server \
      --model "$HOME/models/MyModel-Q4_K_M.gguf" \
+     --alias MyModel-q4 \
      --ctx-size 32768 \
      --host 127.0.0.1 \
      --port 8001 \
@@ -30,27 +46,29 @@ resolves sibling scripts relative to itself, not `~/scripts`.
 2. Add **only three fields** to `AI_MODELS` in `config/models.conf`:
 
    ```zsh
-   "local_llama/MyModel|local|my-model-q4.sh"
+   "local_llama/MyModel-q4|local|my-model-q4.sh"
    ```
 
    Configure the machine once in `AI_MACHINES`, e.g. `"local||127.0.0.1"` for
    local-only use, or `"workstation|gpu-ssh-alias|192.168.1.50"` for a remote host.
    Machine names and provider names are independent; neither needs an `air`
-   suffix or a `llamacpp_` prefix.
+   suffix or a `llamacpp_` prefix. The model ID after `/` must match the
+   launcher's `--alias`; give each configuration a distinct ID per provider.
 
 3. Run `ai-model sync-models` (or `sync-models` after sourcing the aliases).
    Open Pi's `/model` again to reload its configuration.
 
 The launcher is the source for GGUF basename, context, reasoning flags, and
-port. Its **filename is the variant name**; there is no separate `variant` field:
+port. Its filename labels the configuration in the shell picker; there is no
+separate `variant` field or second variant menu. Each ID selects one launcher:
 
 ```sh
-ai-model variants local_llama/MyModel
-ai-model ensure local_llama/MyModel my-model-q4.sh
+ai-model variants local_llama/MyModel-q4  # show its script filename
+ai-model ensure local_llama/MyModel-q4   # start/reuse that configuration
 ```
 
-Old calls like `ensure … iq2` or `ensure … think` now take the script filename.
-With only one launcher for an ID, that argument is optional as before.
+The old optional script argument to `ensure` is still accepted, but must match
+the selected model's script. It is no longer needed to distinguish variants.
 
 ### Reading launchers
 
@@ -58,12 +76,16 @@ Inspection reads shell tokens; it **never sources, evaluates, or executes a
 launcher**. The current plain `nohup llama-server …` scripts need no extra
 metadata block or special execution mode.
 
-Supported flags: `--model`/`-m`, `--ctx-size`/`-c`, `--port`, `--reasoning`,
-`--reasoning-budget`, and JSON `--chat-template-kwargs`. Quoting, comments,
+Supported flags: `--model`/`-m`, `--alias`/`-a`, `--ctx-size`/`-c`, `--port`,
+`--reasoning`, `--reasoning-budget`, and JSON `--chat-template-kwargs`. Quoting, comments,
 line continuations, and `--flag=value` work. Model directories may use `$HOME`
-or `~`; the GGUF basename must be literal. Each script must contain one model
-argument and a positive literal context size. Arbitrary shell calculations,
-argument arrays, multiple server commands, and automatic context (`-c 0`) are
+or `~`; the GGUF basename and API aliases must be literal. Repeated or
+comma-separated aliases are accepted; the registry ID must be among them.
+Do not advertise another configuration's registered ID as an extra alias: that
+would make the two configurations indistinguishable again.
+Each script must contain one model argument and a positive literal context size.
+Arbitrary shell calculations, argument arrays, multiple server commands, and
+automatic context (`-c 0`) are
 not interpreted: use literal flags for metadata to be inferable.
 
 Port defaults to llama.cpp's 8080 when absent. Reasoning is considered enabled
@@ -73,28 +95,48 @@ unless explicitly disabled by `--reasoning off`, `--reasoning-budget 0`, or
 not override the flags.
 
 Sync validates all rows/metadata before writing. Missing launchers, invalid
-values, or multiple endpoints under one provider cause a failure without
-replacing `models.json`. A first sync can create that file and missing providers.
+values, duplicate IDs, mismatched aliases, or multiple endpoints under one
+provider cause a failure without replacing `models.json`. A first sync can
+create that file and missing providers.
 Existing provider URLs, credentials, headers, compatibility options, and model
 extras are preserved; cloud providers are untouched. If you change an existing
 provider's host/port, update its `baseUrl` in Pi too (it may intentionally point
 through a proxy/tunnel rather than directly at the server).
 
-### Duplicate IDs in Pi (unchanged)
+### Distinct launcher IDs in Pi
 
-Pi identifies a model by **provider + model ID**, not display name. Sync still
-coalesces multiple launchers for that pair, using the largest context and
-`reasoning: true` if any launcher enables it. This can overstate the currently
-running variant's capabilities; it is the existing behavior, not new variant
-routing. Likewise, `ensure` still recognizes an already-running server by its
-GGUF, not by all of its launch flags.
+Pi identifies a model by **provider + model ID**, not display name. Each
+launcher now has a unique registered ID and a matching llama.cpp `--alias`.
+Sync emits one model per row with that launcher's own context and reasoning
+settings; it no longer merges their capabilities.
 
-A future option is unique per-script model IDs such as `MyModel-q4` and
-`MyModel-q8`, paired with matching llama.cpp `--alias` values. Merely changing
-the display name will not distinguish them. Selecting an ID in Pi does not
-start that script: keep explicit launcher selection, or use llama.cpp router
-presets if selecting a model should actually load/switch its configuration.
-No duplicate-ID workaround is implemented here.
+For compatibility, existing base IDs stay with the first/default launcher;
+additional configurations get suffixes. For example:
+
+- `llamacpp_m4/Ling-3.0-tiny` → `m4air-ling-tiny.sh` (140000 context, no reasoning).
+- `llamacpp_m4/Ling-3.0-tiny-think` → `m4air-ling-tiny-think.sh` (65536, reasoning).
+- `llamacpp_m1/Qwen4-35b-a3b` → IQ1; `llamacpp_m1/Qwen4-35b-a3b-iq3` → IQ3.
+
+Existing task choices remain valid. Base IDs are concrete configurations now,
+not families that require another choice. `ensure` and the running-model display
+match exact API IDs/aliases rather than the GGUF basename, so configurations
+sharing the same GGUF can be distinguished. Changes to flags *under the same
+alias* still require a manual restart; an alias is not a configuration hash.
+
+To try it:
+
+```sh
+ai-model sync-models
+ai-model ensure llamacpp_m4/Ling-3.0-tiny-think
+# In Pi, open /model and select llamacpp_m4/Ling-3.0-tiny-think.
+```
+
+Update launcher copies on remote serving machines first. A running server
+started before aliases were added will need a restart (`ensure` will do that).
+**Pi's `/model` alone does not launch or switch scripts.** These are single-model
+servers sharing an endpoint; explicitly `ensure` the desired ID before using
+it. The shell `/model` menu does call `ensure` after selection. Router presets
+would be a separate change if automatic switching from Pi is wanted.
 
 ## Task defaults and selections
 
@@ -104,14 +146,18 @@ shell code, and there are **no model defaults compiled into the helpers**.
 
 ```sh
 ai-model get wf.gatherer
-ai-model set wf.gatherer local_llama/MyModel
+ai-model set wf.gatherer local_llama/MyModel-q4
 ai-model set delegate deepseek/deepseek-v4-flash
 ```
 
-Missing keys are unset (`get` returns nonzero). `goto` first reads the selection
-in `config/gotomodel`, then the `goto` entry in `ai-settings`; without either,
-the `goto` function lets Pi use its own default. `gotomodel`, `goto`, and
-`ai-model` use the same setting. Pi's own default remains in its `settings.json`.
+Missing keys are unset (`get` returns nonzero). `gotomodel`, `goto`, and
+`ai-model get/set goto` all use the `goto` row in `ai-settings`, just like any
+other task. If it is unset, the `goto` function lets Pi use its own default.
+
+`config/gotomodel` is no longer read or written. On another checkout that still
+has that file, choose its replacement with `ai-model set goto <provider/model-id>`
+and remove the old file. An existing `goto` row in `ai-settings` is authoritative;
+a stale legacy file cannot override it.
 
 ## Paths and machine detection
 
