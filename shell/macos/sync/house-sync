@@ -5,17 +5,10 @@
 # invoked with sudo anyway, drop back to the invoking user so ~ points at the
 # real home instead of /var/root (which silently syncs nothing).
 if [ "$(id -u)" = "0" ] && [ -n "${SUDO_USER:-}" ]; then
-  self=/usr/local/bin/house-sync
+  self="$HOME/scripts/shell/macos/sync/house-sync"
   [ -x "$self" ] || self=$0
   exec sudo -u "$SUDO_USER" "$self" "$@"
 fi
-
-# bin
-rsync -a --rsync-path="sudo rsync" \
-  /usr/local/bin/kill-llama \
-  /usr/local/bin/reclaimRAM \
-  /usr/local/bin/undo-reclaimRAM \
-  house:/usr/local/bin/
 
 rsync -a ~/scripts/config house:~/scripts/config
 

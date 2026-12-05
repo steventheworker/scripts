@@ -4,6 +4,7 @@ alias kill-llama="~/scripts/shell/ai/kill-llama.sh"
 alias update-llama="~/scripts/shell/ai/update-llama.sh"
 alias llama-model="~/scripts/shell/ai/llama-model"
 alias "/model"="$HOME/scripts/shell/ai/ai-model"
+alias "sync-models"="/model sync-models"
 
 [[ -f "$HOME/scripts/shell/ai/a.sh" ]] && source "$HOME/scripts/shell/ai/a.sh"
 [[ -f "$HOME/scripts/shell/ai/pi-wrapper.sh" ]] && source "$HOME/scripts/shell/ai/pi-wrapper.sh"

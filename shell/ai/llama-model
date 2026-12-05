@@ -83,7 +83,7 @@ selected_script="${scripts[choice_idx]}"
 printf "\n🚀 Selected: \033[1;34m%s\033[0m\n" "$selected_script"
 
 # 1. Kill any existing llama-server running
-kill-llama
+~/scripts/shell/ai/kill-llama.sh
 
 # 2. Run the chosen script
 echo "🏃 Starting $selected_script..."

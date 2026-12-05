@@ -1,1 +1,1 @@
-sudo /usr/local/bin/reclaimRAM > ~/scripts/shell/login_scripts/reclaimRAM-log.txt 2>&1
+sudo ~/scripts/shell/macos/reclaimRAM > ~/reclaimRAM-log.txt 2>&1
