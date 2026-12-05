@@ -5,12 +5,12 @@ function pi() {
   fi
   shift
 
-  if ! command -v /opt/homebrew/bin/fzf >/dev/null 2>&1; then
-    echo "Install fzf first: brew install fzf" >&2
+  if ! command -v fzf >/dev/null 2>&1; then
+    echo "Install fzf and put it on PATH first." >&2
     return 1
   fi
 
-  local root="$HOME/.pi/agent/sessions"
+  local root="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/sessions"
   local mode="folders" folder selected key cwd
   local selection trash_dest
   local -a result
@@ -82,7 +82,7 @@ PY
     if [[ "$mode" == "folders" ]]; then
       selection=$(
         __pi_ls_entries folders |
-          /opt/homebrew/bin/fzf --cycle --delimiter=$'\t' --with-nth=1 \
+          command fzf --cycle --delimiter=$'\t' --with-nth=1 \
               --prompt='Pi projects > ' \
               --header='Enter: browse sessions | Esc: quit'
       )
@@ -92,7 +92,7 @@ PY
     else
       selection=$(
         __pi_ls_entries sessions "$folder" |
-          /opt/homebrew/bin/fzf --cycle --delimiter=$'\t' --with-nth=1 \
+          command fzf --cycle --delimiter=$'\t' --with-nth=1 \
               --expect=ctrl-d \
               --prompt='Pi sessions > ' \
               --header='Enter: resume | Ctrl-D: delete | Esc: projects'

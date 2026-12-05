@@ -1,4 +1,5 @@
 # Locate a requested symbol/behavior, then open the result in nvim at its exact line.
+typeset -g _AI_SHELL_DIR="${${(%):-%x}:A:h}"
 goto() {
   emulate -L zsh
   setopt localoptions pipefail
@@ -8,9 +9,9 @@ goto() {
     return 2
   fi
 
-  local skill_file="$HOME/.pi/agent/skills/goto/SKILL.md"
-  local extension_file="$HOME/scripts/.pi/extensions/goto.ts"
-  local model_state_file="$HOME/scripts/config/gotomodel"
+  local skill_file="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/skills/goto/SKILL.md"
+  local extension_file="${_AI_SHELL_DIR:h:h}/.pi/extensions/goto.ts"
+  local ai_model="$_AI_SHELL_DIR/ai-model"
   local output_file="${TMPDIR:-/tmp}/goto.$$.${RANDOM}.out"
   local status_file="${output_file}.status"
   local settled_file="${output_file}.settled"
@@ -32,15 +33,9 @@ goto() {
     return 1
   fi
 
-  # A selected model is stored globally in ai/gotomodel. Without that file,
-  # leave --model off so Pi uses its configured default model.
-  if [[ -f "$model_state_file" ]]; then
-    IFS= read -r goto_model < "$model_state_file" || true
-    if [[ -z "$goto_model" ]]; then
-      print -u2 "goto: selected model file is empty: $model_state_file"
-      return 1
-    fi
-  fi
+  # Use the same selection/fallback as /model. If neither is configured, let
+  # Pi use its own default rather than hardcoding a model here.
+  goto_model="$("$ai_model" get goto 2>/dev/null)" || goto_model=""
 
   # Run Pi's actual interactive TUI in a detached, uniquely named tmux session.
   # The extension marks agent_settled while Pi is still alive. We capture the

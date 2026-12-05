@@ -5,7 +5,7 @@ anything that didn't fit into an alias for my shell config, or belong in a speci
 scripts i've accumulated
 
 shell/
-- `ai/` scripts for llama.cpp, pi, shell-gpt (/model alias to set default model for specific tasks)
+- `ai/` scripts for llama.cpp, pi, shell-gpt (/model alias to set default model for specific tasks); [setup and adding models](shell/ai/README.md)
 - `macos/sync scripts` (mac to mac, fedora, antix, github obsidian)
 - `macos/login_scripts/` used by `applescript/login-script-picker.applescript` (applescript gui for deciding what to do at login (composite shell script)) —set login script in [PicoHook](https://github.com/steventheworker/) settings
 

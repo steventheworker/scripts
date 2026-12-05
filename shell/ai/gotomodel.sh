@@ -1,34 +1,20 @@
 # List and select the model used by goto. Models are addressed the same way Pi
-# addresses them: provider/model-id (for example, llamacpp_m4/Ling-3.0-tiny).
+# addresses them: provider/model-id.
+typeset -g _AI_SHELL_DIR="${${(%):-%x}:A:h}"
 gotomodel() {
   emulate -L zsh
   setopt localoptions pipefail
 
-  local models_file="$HOME/.pi/agent/models.json"
-  local model_state_file="$HOME/scripts/config/gotomodel"
+  local ai_model="$_AI_SHELL_DIR/ai-model"
   local model_list selected_model current_model
 
-  if [[ ! -r "$models_file" ]]; then
-    print -u2 "gotomodel: models file not found: $models_file"
-    return 1
-  fi
-  if ! model_list="$(command jq -r '
-    .providers
-    | to_entries[] as $provider
-    | $provider.value.models[]
-    | "\($provider.key)/\(.id)"
-  ' "$models_file")"; then
-    print -u2 "gotomodel: could not read models from $models_file"
-    return 1
-  fi
+  model_list="$("$ai_model" models)" || return 1
 
   print -r -- "$model_list"
 
   if (( $# == 0 )); then
-    if [[ -f "$model_state_file" ]]; then
-      IFS= read -r current_model < "$model_state_file" || true
-      print "\ncurrent model: $current_model"
-    fi
+    current_model="$("$ai_model" get goto)" || current_model="<unset>"
+    print "\ncurrent model: $current_model"
     print "\nno switch performed"
     return 0
   fi
@@ -38,23 +24,13 @@ gotomodel() {
   fi
 
   selected_model="$1"
-  if ! command jq -e --arg model "$selected_model" '
-    [.providers
-      | to_entries[] as $provider
-      | $provider.value.models[]
-      | "\($provider.key)/\(.id)"]
-    | any(.[]; . == $model)
-  ' "$models_file" >/dev/null; then
+  if ! print -r -- "$model_list" | grep -qxF -- "$selected_model"; then
     print -u2 "gotomodel: unknown model: $selected_model"
     print -u2 'Choose one of the provider/model-id values listed above.'
     return 1
   fi
 
-  if ! mkdir -p "${model_state_file:h}" ||
-    ! print -r -- "$selected_model" >| "$model_state_file"; then
-    print -u2 "gotomodel: could not write selected model: $model_state_file"
-    return 1
-  fi
+  "$ai_model" set goto "$selected_model" || return 1
 
   print "\nswitched to $selected_model"
 }

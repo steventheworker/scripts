@@ -1,0 +1,9 @@
+# Copy to config/ai-settings and choose your own provider/model IDs.
+# This file is an example, not a runtime fallback. ai-settings stays gitignored.
+# Format: key|provider/model-id. `ai-model set <key> <model>` updates it.
+# goto is used only when config/gotomodel has no selection.
+goto|llamacpp_m1/Qwen3.6-35B-A3B
+wf.gatherer|llamacpp_m1/Qwen3.6-35B-A3B
+wf.implementer|llamacpp_m4/Ling-3.0-tiny
+delegate|deepseek/deepseek-v4-flash
+release-notes|llamacpp_m4/Ling-3.0-tiny

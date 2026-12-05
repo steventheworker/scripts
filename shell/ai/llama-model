@@ -1,13 +1,15 @@
-#!/bin/zsh
+#!/usr/bin/env zsh
 
-# Directory containing your serve-*.sh scripts
-SCRIPT_DIR="$HOME/scripts/config/llama.cpp-server/"
+# Use this checkout's config (or the same overrides as ai-model).
+AI_DIR="${0:A:h}"
+CONFIG_DIR="${AI_CONFIG_DIR:-${AI_DIR:h:h}/config}"
+SCRIPT_DIR="${AI_SERVE_DIR:-$CONFIG_DIR/llama.cpp-server}"
 SCRIPT_PATTERN="*.sh"
 
 # Find all matching scripts.
 # The '~' tells Zsh to evaluate the '*' inside the variable as a glob pattern!
 scripts=()
-for file in "$SCRIPT_DIR"/$~SCRIPT_PATTERN; do
+for file in "$SCRIPT_DIR"/$~SCRIPT_PATTERN(N); do
     [ -e "$file" ] || continue
     scripts+=("$(basename "$file")")
 done
@@ -83,7 +85,7 @@ selected_script="${scripts[choice_idx]}"
 printf "\n🚀 Selected: \033[1;34m%s\033[0m\n" "$selected_script"
 
 # 1. Kill any existing llama-server running
-~/scripts/shell/ai/kill-llama.sh
+zsh "$AI_DIR/kill-llama.sh"
 
 # 2. Run the chosen script
 echo "🏃 Starting $selected_script..."

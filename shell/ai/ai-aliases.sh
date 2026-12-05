@@ -1,24 +1,22 @@
-alias reclaimRAM="~/scripts/shell/macos/reclaimRAM"
-alias undo-reclaimRAM="~/scripts/shell/macos/undo-reclaimRAM"
-alias kill-llama="~/scripts/shell/ai/kill-llama.sh"
-alias update-llama="~/scripts/shell/ai/update-llama.sh"
-alias llama-model="~/scripts/shell/ai/llama-model"
-alias "/model"="$HOME/scripts/shell/ai/ai-model"
-alias "sync-models"="/model sync-models"
+# Resolve this checkout rather than assuming it lives at ~/scripts.
+typeset -g _AI_SHELL_DIR="${${(%):-%x}:A:h}"
+alias reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/reclaimRAM"
+alias undo-reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/undo-reclaimRAM"
+alias kill-llama="zsh ${(q)_AI_SHELL_DIR}/kill-llama.sh"
+alias update-llama="${(q)_AI_SHELL_DIR}/update-llama.sh"
+alias llama-model="${(q)_AI_SHELL_DIR}/llama-model"
+alias ai-model="${(q)_AI_SHELL_DIR}/ai-model"
+alias "/model"="${(q)_AI_SHELL_DIR}/ai-model"
+alias sync-models="ai-model sync-models"
 
-[[ -f "$HOME/scripts/shell/ai/a.sh" ]] && source "$HOME/scripts/shell/ai/a.sh"
-[[ -f "$HOME/scripts/shell/ai/pi-wrapper.sh" ]] && source "$HOME/scripts/shell/ai/pi-wrapper.sh"
-[[ -f "$HOME/scripts/shell/ai/goto.sh" ]] && source "$HOME/scripts/shell/ai/goto.sh"
-[[ -f "$HOME/scripts/shell/ai/gotomodel.sh" ]] && source "$HOME/scripts/shell/ai/gotomodel.sh"
+for _ai_source in a.sh pi-wrapper.sh goto.sh gotomodel.sh sgptr.sh qc.sh qrm.sh qls.sh; do
+  [[ -f "$_AI_SHELL_DIR/$_ai_source" ]] && source "$_AI_SHELL_DIR/$_ai_source"
+done
+unset _ai_source
 
-[[ -f "$HOME/scripts/shell/ai/sgptr.sh" ]] && source "$HOME/scripts/shell/ai/sgptr.sh"
-[[ -f "$HOME/scripts/shell/ai/gc.sh" ]] && source "$HOME/scripts/shell/ai/qc.sh"
-[[ -f "$HOME/scripts/shell/ai/qrm.sh" ]] && source "$HOME/scripts/shell/ai/qrm.sh"
-[[ -f "$HOME/scripts/shell/ai/qls.sh" ]] && source "$HOME/scripts/shell/ai/qls.sh"
 alias sgpt-model="~/.config/shell_gpt/sgpt-model.sh"
 alias sgptr-model="sgpt-model"
 alias qmodel="sgpt-model"
 alias q="sgpt"
 alias ql="qls"
 alias qcat="q --show-chat"
-

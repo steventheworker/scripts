@@ -1,15 +1,13 @@
-pushd ~/proj/cpp/llama.cpp
+#!/usr/bin/env zsh
+set -euo pipefail
 
-# Update llama.cpp
+cd "${LLAMA_CPP_DIR:-$HOME/proj/cpp/llama.cpp}"
 git pull --ff-only
 
-# Reconfigure with your original build settings
-cmake -B build \
+# Let llama.cpp choose platform defaults (Metal on macOS, not forced on Linux).
+# Extra CMake options can be supplied, e.g. update-llama -DGGML_CUDA=ON.
+cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF \
-  -DGGML_METAL=ON
-
-# Rebuild the server and its dependencies
-cmake --build build --config Release --parallel 4 --target llama-server
-
-popd
+  "$@"
+cmake --build build --config Release --parallel "${LLAMA_BUILD_JOBS:-4}" --target llama-server
