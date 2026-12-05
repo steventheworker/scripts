@@ -16,6 +16,7 @@ export LAUNCH_LOG="$tmp/launch.log"
 export MODELS_STATE="$tmp/server-models.json"
 unset AI_SERVE_DIR
 mkdir -p "$HOME/.ssh" "$AI_CONFIG_DIR/llama.cpp-server" "$PI_CODING_AGENT_DIR" "$tmp/bin"
+touch "$AI_CONFIG_DIR/LOCALHOST_AI_MACHINE_NAME"
 serve="$AI_CONFIG_DIR/llama.cpp-server"
 export PATH="$tmp/bin:$PATH"
 
@@ -138,7 +139,10 @@ equal "$("$ai" models | grep -cxF custom_gpu/vendor/Example-think)" 1 'new ID is
 equal "$("$ai" endpoint custom_gpu/vendor/Example)" 'http://gpu.example:9009' 'remote port comes from launcher'
 equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" endpoint custom_gpu/vendor/Example)" 'http://127.0.0.1:9009' 'local override uses the provider/machine key'
 equal "$(env -u AI_LOCAL_MACHINE TEST_HOSTNAME=CUSTOM_GPU "$ai" endpoint custom_gpu/vendor/Example)" 'http://127.0.0.1:9009' 'hostname detection matches the machine key case-insensitively'
-equal "$(env -u AI_LOCAL_MACHINE TEST_HOSTNAME=gpu-alias "$ai" endpoint custom_gpu/vendor/Example)" 'http://gpu.example:9009' 'SSH alias must not substitute for local machine key'
+equal "$(env -u AI_LOCAL_MACHINE TEST_HOSTNAME=gpu-alias "$ai" endpoint custom_gpu/vendor/Example)" 'http://gpu.example:9009' 'blank local-name file falls back to hostname, not SSH alias'
+printf '%s\n' custom_gpu > "$AI_CONFIG_DIR/LOCALHOST_AI_MACHINE_NAME"
+equal "$(env -u AI_LOCAL_MACHINE TEST_HOSTNAME=gpu-alias "$ai" endpoint custom_gpu/vendor/Example)" 'http://127.0.0.1:9009' 'local-name file overrides hostname detection'
+equal "$(AI_LOCAL_MACHINE=explicit_provider "$ai" endpoint explicit_provider/Other)" 'http://127.0.0.1:8080' 'environment override takes precedence over local-name file'
 equal "$("$ai" endpoint local/Local)" 'http://127.0.0.1:9010' 'local provider needs no hostname override'
 [[ ! -e "$METADATA_EXECUTED" && ! -e "$LAUNCH_LOG" ]] || fail 'metadata inspection executed a launcher'
 

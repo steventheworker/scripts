@@ -85,6 +85,9 @@ load_registry() {
 
 local_machine() {
   local name="${AI_LOCAL_MACHINE:-}"
+  if [[ -z "$name" && -r "$CONFIG_DIR/LOCALHOST_AI_MACHINE_NAME" ]]; then
+    IFS= read -r name < "$CONFIG_DIR/LOCALHOST_AI_MACHINE_NAME" || name=""
+  fi
   [[ -n "$name" ]] || name="$(scutil --get ComputerName 2>/dev/null || hostname -s 2>/dev/null || hostname)"
   print -r -- "${name:l}"
 }

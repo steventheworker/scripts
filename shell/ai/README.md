@@ -185,12 +185,21 @@ when no longer needed, and reselect its default under the new provider if needed
 - `AI_CONFIG_DIR`: defaults to this checkout's `config/`.
 - `AI_SERVE_DIR`: defaults to `$AI_CONFIG_DIR/llama.cpp-server`.
 - `PI_CODING_AGENT_DIR`: Pi's agent directory (default `~/.pi/agent`).
-- `AI_LOCAL_MACHINE`: optional registry-name override for local detection.
-  Otherwise macOS ComputerName or the system hostname is used. When using short
-  keys rather than hostnames, set `export AI_LOCAL_MACHINE=m4` on m4air and
-  `export AI_LOCAL_MACHINE=m1` on m1air (for the shipped registry). SSH aliases
-  are not used to guess which machine is local. Registry names `local` and
-  `localhost` always mean this machine.
+- `config/LOCALHOST_AI_MACHINE_NAME`: optional, per-checkout local-machine name.
+  Create this gitignored file once after cloning; it starts empty. If your
+  ComputerName/hostname does not match an `AI_MACHINES` key, put that key on
+  the first line—for the shipped registry, `m4` on m4air or `m1` on m1air.
+  Leave it empty to use hostname detection. For example:
+
+  ```sh
+  printf '%s\n' m4 > config/LOCALHOST_AI_MACHINE_NAME
+  ```
+
+  The optional `AI_LOCAL_MACHINE` environment variable overrides the file.
+  SSH aliases are not used to guess which machine is local. Registry names
+  `local` and `localhost` always mean this machine. The chosen name affects
+  whether local model endpoints use loopback and whether `ensure` launches on
+  this machine or connects by SSH.
 - An optional fourth machine field sets the remote launcher directory, absolute
   or relative to the remote home, e.g.
   `"gpu-box|gpu-ssh-alias|192.168.1.50|repos/scripts/config/llama.cpp-server"`.
