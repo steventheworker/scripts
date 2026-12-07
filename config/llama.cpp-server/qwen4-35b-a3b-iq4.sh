@@ -1,15 +1,15 @@
 #!/bin/bash
 
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
-  --model ~/proj/cpp/llama.cpp/models/UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf \
-  --alias Qwen4-35b-a3b \
+  --model ~/proj/cpp/llama.cpp/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+  --alias Qwen4-35b-a3b-iq4 \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 1 \
   -fa on \
   -np 1 \
   -b 512 \
-  -c 32768 \
+  -c 4000 \
   -t 4 \
   --load-mode mmap \
   --lazy-mode auto \

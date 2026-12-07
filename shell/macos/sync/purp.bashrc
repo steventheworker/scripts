@@ -2,7 +2,6 @@
 # Keep this POSIX/Bash-compatible; this is not sourced by the zsh configuration.
 
 # Basic aliases
-alias nano='vi'
 alias h='history'
 alias l='ls -A1'
 alias ll='ls -lah --color=auto'

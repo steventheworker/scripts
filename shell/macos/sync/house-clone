@@ -20,6 +20,10 @@ set -euo pipefail
 GITEA_BASE="${GITEA_BASE:-http://localhost:3000}"
 GITEA_USER="${GITEA_USER:-}"
 GITEA_TOKEN="${GITEA_TOKEN:-}"
+GITEA_PASSWORD="${GITEA_PASSWORD:-}"
+if [[ -z "$GITEA_PASSWORD" && -r "$HOME/scripts/shell/macos/sync/house-clone-password" ]]; then
+    GITEA_PASSWORD="$(<"$HOME/scripts/shell/macos/sync/house-clone-password")"
+fi
 HOUSE_HOST="${HOUSE_HOST:-house}"
 REMOTE_PARENT="${REMOTE_PARENT:-\$HOME/proj/apps}"
 
@@ -58,6 +62,8 @@ case "$prompt" in
   *)
     if [[ -n "${HOUSE_CLONE_TOKEN:-}" ]]; then
       printf '%s\n' "$HOUSE_CLONE_TOKEN"
+    elif [[ -n "${HOUSE_CLONE_PASSWORD:-}" ]]; then
+        printf '%s\n' "$HOUSE_CLONE_PASSWORD"
     elif [[ -s "$HOUSE_CLONE_CACHE" ]]; then
       cat "$HOUSE_CLONE_CACHE"
     elif [[ -r /dev/tty ]]; then
@@ -78,14 +84,16 @@ chmod 700 "$askpass"
 gitea_git() {
   HOUSE_CLONE_USER="$gitea_user" \
   HOUSE_CLONE_TOKEN="$GITEA_TOKEN" \
+  HOUSE_CLONE_PASSWORD="$GITEA_PASSWORD" \
   HOUSE_CLONE_CACHE="$cache" \
   GIT_ASKPASS="$askpass" \
   SSH_ASKPASS="$askpass" \
     git "$@"
 }
 
-gitea_git ls-remote "$url" >/dev/null 2>&1 \
-  || die "cannot reach repo (or credentials rejected): $url"
+echo "==> testing Gitea authentication as $gitea_user"
+gitea_git ls-remote "$url" >/dev/null \
+    || die "Gitea authentication/repository check failed"
 
 echo "==> cloning $url"
 gitea_git clone --quiet "$url" "$tmp/repo"

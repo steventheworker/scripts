@@ -3,7 +3,6 @@ shell/login_Scripts/login_script_picker.composite.sh
 .compiled/
 **/*.scpt
 
-config/gotomodel
 config/ai-settings
 config/LOCALHOST_AI_MACHINE_NAME
 
@@ -15,6 +14,8 @@ obj-c/private/
 shell/private/
 .pi/extensions/private*/
 .pi/skills/private*/
+
+shell/macos/sync/house-clone-password
 
 # Table of contents:
 # —————————————————

@@ -10,8 +10,55 @@ if [ "$(id -u)" = "0" ] && [ -n "${SUDO_USER:-}" ]; then
   exec sudo -u "$SUDO_USER" "$self" "$@"
 fi
 
-rsync -a ~/scripts/config house:~/scripts/config
+# scripts
+rsync -a \
+--exclude='.compiled/' \
+--exclude='config/ai-settings' \
+--exclude='config/LOCALHOST_AI_MACHINE_NAME' \
+--exclude='shell/macos/sync/house-clone-password' \
+~/scripts/ house:~/scripts
 
+# zshconfig (ZDOTDIR) — config only, never history/sessions/caches
+rsync -a \
+  --exclude='.zsh_history' \
+  --exclude='.zsh_sessions/' \
+  --exclude='.zcompdump*' \
+  --exclude='.zcompcache/' \
+  --exclude='plugins/' \
+  ~/.zshconfig/ house:~/.zshconfig/
+
+# picohook plugins
+rsync -a \
+  --exclude='.cache/' \
+  ~/Library/Application\ Support/PicoHook/Plugins/MyPluginPackage/ \
+  house:~/Library/Application\ Support/PicoHook/Plugins/MyPluginPackage/
+
+# alfred workflows
+rsync -av --progress \
+  ~/Library/Application\ Support/Alfred/Alfred.alfredpreferences/workflows/ \
+  'house:"$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences/workflows/"'
+#rsync -av --progress "$HOME/Library/Application Support/Alfred/Workflow Data/" house:~/Library/Application\ Support/Alfred/Workflow Data/
+
+
+########
+# ides
+########
+# pycharm
+rsync -a \
+--exclude='*/caches/' \
+--exclude='*/log/' \
+--exclude='*/LocalHistory/' \
+"$HOME/Library/Application Support/JetBrains/" "house:~/Library/Application\ Support/JetBrains/"
+
+# xcode
+rsync -a "$HOME/Library/Developer/Xcode/UserData/KeyBindings/" house:~/Library/Developer/Xcode/UserData/KeyBindings/
+rsync -a "$HOME/Library/Developer/Xcode/UserData/FontAndColorThemes/" house:~/Library/Developer/Xcode/UserData/FontAndColorThemes/
+rsync -a "$HOME/Library/Developer/Xcode/UserData/CodeSnippets/" house:~/Library/Developer/Xcode/UserData/CodeSnippets/
+
+
+########
+# ai
+########
 # sgpt
 rsync -a \
   ~/.config/shell_gpt/*.sgptrc \
@@ -29,26 +76,3 @@ rsync -a \
   ~/.pi/agent/models-store.json \
   ~/.pi/agent/AGENTS.md \
   house:~/.pi/agent/
-
-# zsh (ZDOTDIR) — config only, never history/sessions/caches
-rsync -a \
-  --exclude='.zsh_history' \
-  --exclude='.zsh_sessions/' \
-  --exclude='.zcompdump*' \
-  --exclude='.zcompcache/' \
-  --exclude='.DS_Store' \
-  --exclude='.git/' \
-  --exclude='.idea/' \
-  --exclude='.vscode/' \
-  --exclude='plugins/' \
-  ~/.zshconfig/ house:~/.zshconfig/
-
-# framebundle plugins
-rsync -a \
-  --exclude='.DS_Store' \
-  --exclude='.git/' \
-  --exclude='.idea/' \
-  --exclude='.vscode/' \
-  --exclude='.cache/' \
-  ~/Library/Application\ Support/PicoHook/Plugins/MyPluginPackage/ \
-  house:"~/Library/Application\ Support/PicoHook/Plugins/MyPluginPackage/"

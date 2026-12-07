@@ -3,6 +3,16 @@
 #  /usr/local/bin/sgpt-model \
 #  fedora:/usr/local/sbin/
 
+# scripts
+rsync -a \
+--exclude='.compiled/' \
+--exclude='config/ai-settings' \
+--exclude='config/LOCALHOST_AI_MACHINE_NAME' \
+~/scripts/ fedora:~/scripts
+
+########
+# ai
+########
 # sgpt
 rsync -a \
   ~/.config/shell_gpt/*.sgptrc \
@@ -21,6 +31,3 @@ rsync -a \
   ~/.pi/agent/AGENTS.md \
   fedora:~/.pi/agent/
 
-rsync -a \
-  ~/scripts/shell/macos/sync/house-clone \
-  fedora:~/scripts/shell/macos/sync/house-clone

@@ -4,7 +4,7 @@
 #                 home Mac ("house") and launch it there.
 #
 # The remote host is reached through the existing SSH alias "house".  Apps are
-# stored under ~/proj/apps/<App>/<marketing-version>/<App.app>.
+# stored under ~/proj/apps/house-install/<App>/<marketing-version>/<App.app>.
 #
 set -euo pipefail
 

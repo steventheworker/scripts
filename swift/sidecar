@@ -1,0 +1,150 @@
+#!/usr/bin/env swift
+
+import AppKit
+import CoreGraphics
+import Darwin
+import Foundation
+
+func fail(_ message: String) -> Never {
+    fputs("sidecar: \(message)\n", stderr)
+    exit(1)
+}
+
+func manager() -> NSObject {
+    guard dlopen(
+        "/System/Library/PrivateFrameworks/SidecarCore.framework/SidecarCore",
+        RTLD_LAZY
+    ) != nil else {
+        fail("Cannot load SidecarCore")
+    }
+
+    guard let cls = NSClassFromString("SidecarDisplayManager") as? NSObject.Type,
+          let instance = cls.perform(NSSelectorFromString("sharedManager"))?
+            .takeUnretainedValue() as? NSObject else {
+        fail("SidecarDisplayManager unavailable")
+    }
+
+    return instance
+}
+
+func devices(_ manager: NSObject) -> [NSObject] {
+    manager.perform(NSSelectorFromString("devices"))?
+        .takeUnretainedValue() as? [NSObject] ?? []
+}
+
+func name(_ device: NSObject) -> String {
+    device.perform(NSSelectorFromString("name"))?
+        .takeUnretainedValue() as? String ?? ""
+}
+
+func sidecarConnected() -> Bool {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+    var count: UInt32 = 0
+
+    guard CGGetOnlineDisplayList(16, &ids, &count) == .success else {
+        return false
+    }
+
+    return ids.prefix(Int(count)).contains {
+        CGDisplayIsBuiltin($0) == 0 &&
+        CGDisplayVendorNumber($0) == 0x6161706c
+    }
+}
+
+func perform(
+    _ selector: String,
+    manager: NSObject,
+    device: NSObject
+) {
+    let sel = NSSelectorFromString(selector)
+
+    guard manager.responds(to: sel) else {
+        fail("Unavailable selector: \(selector)")
+    }
+
+    let semaphore = DispatchSemaphore(value: 0)
+    var failure: NSError?
+
+    let completion: @convention(block) (NSError?) -> Void = { error in
+        failure = error
+        semaphore.signal()
+    }
+
+    _ = manager.perform(sel, with: device, with: completion)
+
+    guard semaphore.wait(timeout: .now() + 25) == .success else {
+        fail("Connection operation timed out")
+    }
+
+    if let failure {
+        fail(failure.localizedDescription)
+    }
+}
+
+let action = CommandLine.arguments.dropFirst().first ?? "toggle"
+
+guard ["toggle", "connect", "disconnect", "status"].contains(action) else {
+    fail("Usage: sidecar [toggle|connect|disconnect|status]")
+}
+
+let m = manager()
+let available = devices(m).filter { !name($0).isEmpty }
+
+guard !available.isEmpty else {
+    fail("No paired Sidecar devices found")
+}
+
+let targetName = ProcessInfo.processInfo.environment["SIDECAR_IPAD"]
+
+let selected: NSObject
+
+if let targetName {
+    guard let device = available.first(where: { name($0) == targetName }) else {
+        fail("iPad not found: \(targetName)")
+    }
+    selected = device
+} else {
+    guard available.count == 1 else {
+        fail("Multiple paired devices. Set SIDECAR_IPAD to the desired iPad name.")
+    }
+    selected = available[0]
+}
+
+let connected = sidecarConnected()
+
+switch action {
+case "status":
+    print(connected ? "Connected: \(name(selected))" : "Disconnected")
+
+case "connect":
+    if connected {
+        print("Already connected")
+    } else {
+        print("Connecting to \(name(selected))...")
+        perform("connectToDevice:completion:", manager: m, device: selected)
+        print("Connected")
+    }
+
+case "disconnect":
+    if !connected {
+        print("Already disconnected")
+    } else {
+        print("Disconnecting...")
+        perform("disconnectFromDevice:completion:", manager: m, device: selected)
+        print("Disconnected")
+    }
+
+case "toggle":
+    if connected {
+        print("Disconnecting...")
+        perform("disconnectFromDevice:completion:", manager: m, device: selected)
+        print("Disconnected")
+    } else {
+        print("Connecting to \(name(selected))...")
+        perform("connectToDevice:completion:", manager: m, device: selected)
+        print("Connected")
+    }
+
+default:
+    break
+}
