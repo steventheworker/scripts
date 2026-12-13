@@ -1,7 +1,8 @@
 #!/bin/bash
+# hf download hf://bloomer010/Ling-3.0-tiny-GGUF/Ling-3.0-tiny-Q8_K_XL.gguf --local-dir ~/proj/cpp/llama.cpp/models
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
-  --model ~/proj/cpp/llama.cpp/models/Ling-3.0-tiny-Q6_K_L.gguf \
-  --alias Ling-3.0-tiny \
+  --model ~/proj/cpp/llama.cpp/models/Ling-3.0-tiny-Q8_K_XL.gguf \
+  --alias ling3-tiny-q8 \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \
@@ -27,4 +28,3 @@ nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --reasoning-budget 8000 \
   --reasoning-budget-message "I've thought enough. Answering now with what I have." \
   > ~/llama-server.log 2>&1 &
-

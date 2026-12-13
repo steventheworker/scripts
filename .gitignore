@@ -5,6 +5,7 @@ shell/login_Scripts/login_script_picker.composite.sh
 
 config/ai-settings
 config/LOCALHOST_AI_MACHINE_NAME
+config/llama.cpp-server/nohup.out
 
 # private scripts
 py/private/

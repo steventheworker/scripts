@@ -1,0 +1,27 @@
+#!/bin/bash
+# hf download hf://ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf --local-dir ~/proj/cpp/llama.cpp/models
+# The Swift team explicitly recommends xhigh reasoning effort.
+nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
+  --model ~/proj/cpp/llama.cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf \
+  --alias qwen4-35b-a3b-swift-iq2 \
+  --host 0.0.0.0 \
+  --port 8001 \
+  -ngl 99 \
+  -fa on \
+  -np 1 \
+  -b 512 \
+  -c 32768 \
+  -t 4 \
+  --load-mode mmap \
+  --lazy-mode auto \
+  --jinja \
+  --reasoning-effort xhigh \
+  --temp 1.0 \
+  --top-p 0.95 \
+  --top-k 20 \
+  --min-p 0 \
+  --repeat-penalty 1.05 \
+  --presence-penalty 0.0 \
+  -ctk q4_0 \
+  -ctv q4_0 \
+  > ~/llama-server.log 2>&1 &
