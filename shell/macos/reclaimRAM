@@ -107,5 +107,5 @@ sudo purge
 # completely disable gui (restore `sudo launchctl bootstrap gui/$UID`)
 # sudo launchctl bootout gui/$UID
 
-# gpu limit (recommended max is ~12.7gb/13005mb for 16gb (source: youtube 'kai'), but MTLCreateSystemDefaultDevice().recommendedMaxWorkingSetSize says 11.840011596679688)
-# sudo sysctl iogpu.wired_limit_mb=11840
+# gpu limit (recommended max is ~12.7gb/13005mb for 16gb (source: youtube 'kai'), but MTLCreateSystemDefaultDevice().recommendedMaxWorkingSetSize says 11.840011596679688), splash says 12288
+# sudo sysctl iogpu.wired_limit_mb=12288

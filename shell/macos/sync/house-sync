@@ -15,7 +15,7 @@ rsync -a \
 --exclude='.compiled/' \
 --exclude='config/ai-settings' \
 --exclude='config/LOCALHOST_AI_MACHINE_NAME' \
---exclude='shell/macos/sync/house-clone-password' \
+--exclude='config/HOUSE_CLONE_SCRIPT_PASSWORD' \
 ~/scripts/ house:~/scripts
 
 # zshconfig (ZDOTDIR) — config only, never history/sessions/caches

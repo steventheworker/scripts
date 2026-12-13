@@ -10,7 +10,7 @@ nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   -fa on \
   -np 1 \
   -b 512 \
-  -c 32768 \
+  -c 28000 \
   -t 4 \
   --load-mode mmap \
   --lazy-mode auto \

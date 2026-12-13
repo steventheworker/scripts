@@ -5,6 +5,7 @@ shell/login_Scripts/login_script_picker.composite.sh
 
 config/ai-settings
 config/LOCALHOST_AI_MACHINE_NAME
+config/HOUSE_CLONE_SCRIPT_PASSWORD
 config/llama.cpp-server/nohup.out
 
 # private scripts
@@ -15,8 +16,6 @@ obj-c/private/
 shell/private/
 .pi/extensions/private*/
 .pi/skills/private*/
-
-shell/macos/sync/house-clone-password
 
 # Table of contents:
 # —————————————————
