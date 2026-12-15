@@ -1,6 +1,8 @@
 #!/bin/bash
 # hf download hf://ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf --local-dir ~/proj/cpp/llama.cpp/models
 # The Swift team explicitly recommends xhigh reasoning effort.
+# The template rejects minimal, medium and max, so Pi sends these instead.
+# pi-thinking-levels: minimal=low medium=high xhigh=xhigh
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf \
   --alias qwen4-35b-a3b-swift-iq2 \

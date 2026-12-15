@@ -48,6 +48,13 @@ read_metadata() { # <script> <model-id> -> global meta: gguf, context, reasoning
     err "$1: must advertise '${2#*/}' via --alias (found: ${meta[5]:-none})"
     return 1
   fi
+  # zsh splits "${x:-{}}" badly, so keep the fallback in its own variable
+  local levels="${meta[6]}"
+  [[ -n "$levels" ]] || levels='{}'
+  if ! jq -ne --argjson m "$levels" '$m | type == "object"' >/dev/null 2>&1; then
+    err "$1: invalid pi-thinking-levels directive"
+    return 1
+  fi
 }
 
 load_registry() {
@@ -436,7 +443,7 @@ ensure_model() { # <model-id> [script]
 
 sync_models() {
   # The provider part of each model ID is its AI_MACHINES key.
-  # One row per launcher: provider|model-id|context|reasoning|baseUrl
+  # One row per launcher: provider|model-id|context|reasoning|baseUrl|thinking levels
   local spec="" row id machine script host url
   for row in "${AI_MODELS[@]}"; do
     split_row "$row"
@@ -445,12 +452,15 @@ sync_models() {
     host="$(machine_host "$machine")" || return 1
     [[ "$host" == *:* && "$host" != \[*\] ]] && host="[$host]"
     url="http://${host}:${meta[4]}/v1"
-    spec+="${id%%/*}|${id#*/}|${meta[2]}|${meta[3]}|${url}"$'\n'
+    local levels="${meta[6]}"
+    [[ -n "$levels" ]] || levels='{}'
+    spec+="${id%%/*}|${id#*/}|${meta[2]}|${meta[3]}|${url}|${levels}"$'\n'
   done
 
   local by_provider
   by_provider="$(print -rn -- "$spec" | jq -Rn '
-    [inputs | split("|") | {provider: .[0], mid: .[1], ctx: (.[2]|tonumber), reason: (.[3]=="1"), url: .[4]}]
+    [inputs | split("|") | {provider: .[0], mid: .[1], ctx: (.[2]|tonumber), reason: (.[3]=="1"), url: .[4],
+      thinking: ((.[5] // "{}") | fromjson)}]
     | group_by(.provider)
     | map(
         if (map(.url) | unique | length) != 1 then
@@ -461,12 +471,11 @@ sync_models() {
             baseUrl: .[0].url,
             api: "openai-completions",
             apiKey: "llama.cpp",
-            models: (map({
-              id: .mid,
-              contextWindow: .ctx,
-              reasoning: .reason,
-              input: ["text"]
-            }))
+            models: (map(
+              {id: .mid, contextWindow: .ctx, reasoning: .reason}
+              + (if (.thinking | length) > 0 then {thinkingLevelMap: .thinking} else {} end)
+              + {input: ["text"]}
+            ))
           }
         } end
       )

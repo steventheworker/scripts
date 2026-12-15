@@ -100,6 +100,23 @@ unless explicitly disabled by `--reasoning off`, `--reasoning-budget 0`, or
 `--reasoning off` for a non-reasoning model. A filename containing `think` does
 not override the flags.
 
+Pi sends its thinking level as the provider effort value. It offers
+`off` through `high` by default and shows `xhigh` and `max` only when a level
+maps to a string. A template that rejects a level fails the request, so a
+launcher declares the mapping in a comment:
+
+```sh
+# pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+```
+
+Keys are Pi's levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`,
+`max`); values are effort names the model's template accepts, or `null` to hide
+the level. Sync emits the result as `thinkingLevelMap` for that model and
+supplies nothing for launchers without the directive. This is **not** capability
+detection either: start the server once and read
+`chat_template_caps.reasoning_effort_levels` from `/props` to see what the
+template honors.
+
 Sync validates all rows/metadata before writing. Unknown providers, missing
 launchers, invalid values, duplicate IDs, mismatched aliases, or multiple
 endpoints under one provider cause a failure without replacing `models.json`.

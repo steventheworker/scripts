@@ -1,5 +1,5 @@
 # Read literal llama-server flags, never source/eval/execute a launcher.
-# Output: gguf basename | context | reasoning(0/1) | port | API aliases
+# Output: gguf basename | context | reasoning(0/1) | port | API aliases | Pi thinking levels
 # This is intentionally not a shell interpreter: calculated arguments must be
 # replaced with literal values in the launcher before they can be synced.
 serve_metadata() {
@@ -70,5 +70,42 @@ serve_metadata() {
   # Without an explicit disable flag, retain the server/model's default
   # reasoning behavior. This is not GGUF capability detection.
   [[ "$mode" == off || "$budget" == 0 || "$thinking" == off ]] && reasoning=0
-  print -r -- "$gguf|$context|$reasoning|$port|$api_aliases"
+  # Pi picks a level from off..high and sends it as the provider effort value;
+  # xhigh and max only appear when mapped. A template that rejects a level
+  # fails the request, so the launcher declares the levels Pi may send:
+  #   # pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+  local line trimmed pairs="" thinking_map='{}'
+  for line in "${(@f)text}"; do
+    trimmed="${line#"${line%%[![:space:]]*}"}"
+    [[ "$trimmed" == '#'* ]] || continue
+    trimmed="${trimmed#\#}"
+    trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
+    [[ "$trimmed" == pi-thinking-levels:* ]] || continue
+    [[ -z "$pairs" ]] || { err "$file: repeated pi-thinking-levels directive"; return 1; }
+    pairs="${trimmed#*:}"
+  done
+  if [[ -n "${pairs//[[:space:]]/}" ]]; then
+    local -A seen_level
+    local pair level effort
+    for pair in ${=pairs}; do
+      [[ "$pair" == *=* && "${pair#*=}" != *=* ]] || {
+        err "$file: pi-thinking-levels needs level=value, got: $pair"; return 1
+      }
+      level="${pair%%=*}"; effort="${pair#*=}"
+      [[ "$level" == (off|minimal|low|medium|high|xhigh|max) ]] || {
+        err "$file: unknown Pi thinking level in pi-thinking-levels: $level"; return 1
+      }
+      [[ -z "${seen_level[$level]:-}" ]] || { err "$file: duplicate Pi thinking level: $level"; return 1; }
+      seen_level[$level]=1
+      [[ "$effort" != "" && "$effort" != *[\$\`\|[:space:]]* ]] || {
+        err "$file: invalid effort value for $level in pi-thinking-levels: $effort"; return 1
+      }
+    done
+    thinking_map="$(jq -cn --arg pairs "$pairs" '
+      $pairs | split(" ") | map(select(length > 0) | split("=")
+        | {key: .[0], value: (if .[1] == "null" then null else .[1] end)})
+      | from_entries
+    ')" || { err "$file: invalid pi-thinking-levels directive"; return 1; }
+  fi
+  print -r -- "$gguf|$context|$reasoning|$port|$api_aliases|$thinking_map"
 }

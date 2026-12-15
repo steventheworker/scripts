@@ -155,6 +155,28 @@ json_check '.providers.custom_gpu.models | any(.id == "vendor/Example" and .cont
 cp "$tmp/think-launcher" "$serve/think.sh"
 "$ai" sync-models > /dev/null
 
+# A launcher declares the Pi thinking levels its chat template accepts, so sync
+# exposes xhigh and avoids sending levels the template rejects.
+cp "$serve/think.sh" "$tmp/think-plain"
+print -r -- '#!/bin/sh
+# pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009' > "$serve/think.sh"
+"$ai" sync-models > /dev/null
+json_check '.providers.custom_gpu.models | any(.id == "vendor/Example-think"
+  and .thinkingLevelMap == {minimal:"low", medium:"high", xhigh:"xhigh"})' 'launcher thinking levels reach Pi'
+json_check '.providers.custom_gpu.models | any(.id == "vendor/Example" and (has("thinkingLevelMap") | not))' 'launchers without the directive gain no map'
+cp "$PI_CODING_AGENT_DIR/models.json" "$tmp/levels-good.json"
+for bad_levels in 'zhigh=low' 'high=' 'high=a=b' 'high=lo w'; do
+  print -r -- "#!/bin/sh
+# pi-thinking-levels: $bad_levels
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009" > "$serve/think.sh"
+  reject "$ai" sync-models
+  [[ "$(<"$tmp/stderr")" == *pi-thinking-levels* ]] || fail "thinking level diagnostic: $bad_levels"
+  cmp -s "$tmp/levels-good.json" "$PI_CODING_AGENT_DIR/models.json" || fail 'invalid thinking levels modified models.json'
+done
+cp "$tmp/think-plain" "$serve/think.sh"
+"$ai" sync-models > /dev/null
+
 # Provider auth/URLs/compat, model extras and unrelated providers survive sync.
 jq '.providers.cloud = {baseUrl:"https://cloud.example/v1", models:[{id:"CloudModel"}]}
   | .providers.custom_gpu.apiKey = "keep-me"
