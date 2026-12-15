@@ -1,8 +1,8 @@
 # Resolve this checkout rather than assuming it lives at ~/scripts.
 typeset -g _AI_SHELL_DIR="${${(%):-%x}:A:h}"
 
-alias reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/reclaimRAM"
-alias undo-reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/undo-reclaimRAM"
+alias reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/reclaimRAM/reclaimRAM.sh"
+alias undo-reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/reclaimRAM/undo-reclaimRAM.sh"
 
 alias kill-llama="zsh ${(q)_AI_SHELL_DIR}/kill-llama.sh"
 alias update-llama="${(q)_AI_SHELL_DIR}/update-llama.sh"
@@ -79,7 +79,44 @@ function sgptrm() {
 
 
 # llm
-alias llm-model="llm models default"
+function llm-model() {
+  # Pick the default model for `llm`. With an argument, switches directly;
+  # with no arguments, renders a menu.
+  local LLM_DIR="$HOME/Library/Application Support/io.datasette.llm"
+  local models current target
+
+  models=$(llm openai endpoint list --json 2>/dev/null \
+    | jq -r '.[] | .model_id + " (" + ((.aliases // []) | join(", ")) + ")"')
+  [[ -n "$models" ]] || { echo "❌ no local models registered — try: llm openai endpoint add URL --model NAME --alias ALIAS" >&2; return 1; }
+
+  current=$(cat "$LLM_DIR/default_model.txt" 2>/dev/null)
+  echo ""
+  echo "current: ${current:-<none>}"
+  echo ""
+
+  if [[ -z "$1" ]]; then
+    if command -v fzf >/dev/null 2>&1 && [[ -r /dev/tty ]]; then
+      choice=$(printf '%s\n' "$models" \
+        | fzf --height=40% --reverse --prompt='llm model > ' \
+              --header='Select default llm model')
+    else
+      printf '%s\n' "$models"
+      printf 'model: '
+      read -r choice
+    fi
+    [[ -n "$choice" ]] || { echo "no switch performed"; return 0; }
+    target="${choice%% *}"
+  else
+    target="${1%% *}"
+  fi
+
+  if ! llm models list -q "$target" --json | jq -e 'length > 0' >/dev/null 2>&1; then
+    echo "unknown model: $target" >&2
+    return 1
+  fi
+  llm models default "$target" >/dev/null || { echo "❌ switch failed" >&2; return 1; }
+  echo "✅ switched to $(cat "$LLM_DIR/default_model.txt")"
+}
 alias llmm="llm-model"
 alias llmc="llm chat -c"
 function llmr() {

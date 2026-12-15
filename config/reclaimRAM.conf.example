@@ -1,0 +1,12 @@
+# Optional settings for reclaimRAM.
+
+# Target GPU wired-memory limit in MB. The default is 12288.
+GPU_WIRED_LIMIT_MB=12288
+
+# Optional: exact label of an already-installed SYSTEM LaunchDaemon that runs
+# llama.cpp. When set, headless mode runs:
+#   sudo launchctl kickstart -k system/<label>
+# before logging out.
+# Leave empty unless you have a LaunchDaemon installed under /Library/LaunchDaemons
+# (or Apple's system LaunchDaemons) that you have already tested independently.
+HEADLESS_LAUNCHD_LABEL=""

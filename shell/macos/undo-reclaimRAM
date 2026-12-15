@@ -1,7 +1,0 @@
-# turn indexing on
-sudo mdutil -a -i on
-# erase index
-sudo mdutil -a -E
-
-# this resets itself already on restart as well
-sudo sysctl iogpu.wired_limit_mb=0

@@ -7,6 +7,7 @@ config/ai-settings
 config/LOCALHOST_AI_MACHINE_NAME
 config/HOUSE_CLONE_SCRIPT_PASSWORD
 config/llama.cpp-server/nohup.out
+config/reclaimRAM.conf
 
 # private scripts
 py/private/
