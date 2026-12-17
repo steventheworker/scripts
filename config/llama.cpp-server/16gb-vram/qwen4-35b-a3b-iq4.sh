@@ -1,7 +1,8 @@
 #!/bin/bash
 # hf download hf://unsloth/Qwen4-35B-A3B-GGUF/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf --local-dir ~/proj/cpp/llama.cpp/models
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
-  --model ~/proj/cpp/llama.cpp/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+  --model ~/proj/cpp/llama.cpp/models/Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf \
+  --ple ~/proj/cpp/llama.cpp/models/engram/qwen4-engram-bf16.gguf \
   --alias qwen4-35b-a3b-iq4 \
   --host 0.0.0.0 \
   --port 8001 \
@@ -9,7 +10,7 @@ nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   -fa on \
   -np 1 \
   -b 512 \
-  -c 32768 \
+  -c 32000 \
   -t 4 \
   --load-mode mmap \
   --lazy-mode auto \

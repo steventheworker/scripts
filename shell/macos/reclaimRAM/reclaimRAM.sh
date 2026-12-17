@@ -47,6 +47,7 @@ if [ "$MODE" = headless ]; then
     DO_FINDER=yes
     DO_DOCKER=yes
     DO_BROWSERS=no
+    DO_IDES=no
     DO_SPOTLIGHT=no
     DO_ICLOUD=yes
     DO_INTELLIGENCE=yes
@@ -59,6 +60,7 @@ else
     ask_yes_no "Quit Finder?" yes && DO_FINDER=yes || DO_FINDER=no
     ask_yes_no "Quit Docker Desktop (this will stop its running containers)?" yes && DO_DOCKER=yes || DO_DOCKER=no
     ask_yes_no "Quit running browsers (Safari, Chrome, Firefox, Arc, Edge, etc.)?" no && DO_BROWSERS=yes || DO_BROWSERS=no
+    ask_yes_no "Quit running IDEs (Xcode, VSCode, VSCodium, JetBrains IDEs, Cursor, etc.)?" no && DO_IDES=yes || DO_IDES=no
     ask_yes_no "Disable Spotlight indexing on all mounted volumes?" no && DO_SPOTLIGHT=yes || DO_SPOTLIGHT=no
     ask_yes_no "Stop selected iCloud synchronization processes?" yes && DO_ICLOUD=yes || DO_ICLOUD=no
     ask_yes_no "Stop selected Apple Intelligence / Siri processes?" yes && DO_INTELLIGENCE=yes || DO_INTELLIGENCE=no
@@ -73,6 +75,7 @@ printf '  Utilities/background apps:   %s\n' "$DO_UTILITIES"
 printf '  Finder:                      %s\n' "$DO_FINDER"
 printf '  Docker Desktop:              %s\n' "$DO_DOCKER"
 printf '  Browsers:                    %s\n' "$DO_BROWSERS"
+printf '  IDEs:                        %s\n' "$DO_IDES"
 printf '  Disable Spotlight indexing:  %s\n' "$DO_SPOTLIGHT"
 printf '  iCloud processes:            %s\n' "$DO_ICLOUD"
 printf '  Apple Intelligence / Siri:   %s\n' "$DO_INTELLIGENCE"
@@ -135,6 +138,13 @@ fi
 if [ "$DO_BROWSERS" = yes ]; then
     say "\nBrowsers"
     quit_apps Safari "Google Chrome" Firefox "Brave Browser" "Microsoft Edge" Arc Vivaldi Opera Orion Chromium
+fi
+
+if [ "$DO_IDES" = yes ]; then
+    say "\nIDEs"
+    quit_apps Xcode "Visual Studio Code" VSCodium Cursor "Sublime Text" "Script Editor" Automator Shortcuts \
+        "PyCharm" "WebStorm" "IntelliJ IDEA" GoLand Rider DataGrip "Android Studio" \
+        CLion Rubymine AppCode phpstorm
 fi
 
 if [ "$DO_ICLOUD" = yes ]; then

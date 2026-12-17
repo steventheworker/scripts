@@ -10,6 +10,23 @@ if [ "$(/usr/bin/id -u)" -eq 0 ]; then
     exit 1
 fi
 
+# The point of reclaiming RAM is to run a llama server. If one is already
+# running, un-reclaiming defeats that purpose unless we stop it first.
+if pgrep -f "llama-server" >/dev/null 2>&1; then
+    say "llama server is running."
+    if ask_yes_no "kill-llama?" no; then
+        pkill -f "llama-server"
+        sleep 1.5
+        if pgrep -f "llama-server" >/dev/null 2>&1; then
+            pkill -9 -f "llama-server"
+        fi
+        say "Previous llama-server stopped."
+    else
+        echo "Keeping the reclaim active so llama can run. Run ./undo-reclaimRAM again after stopping llama-server."
+        exit 0
+    fi
+fi
+
 if [ ! -f "$STATE_FILE" ]; then
     echo "No active reclaimRAM state was found at: $STATE_FILE"
     exit 0

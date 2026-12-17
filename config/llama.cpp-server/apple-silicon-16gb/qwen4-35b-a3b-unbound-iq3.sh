@@ -31,7 +31,8 @@
 #   LaunchDaemon fall back to `-ngl 1` (same flags otherwise) at ~9.05 t/s.
 #
 # Shard 00002 of every Qwen4 quant is PLE-only (one IQ4_NL tensor, byte-identical to stock), so
-# we reuse the unsloth copy already on disk instead of pulling a second 11.5 GB.
+# we point --ple at the shared lossless BF16 table in models/engram/ instead of keeping a copy
+# per quant. Drop --ple to fall back to the quant's own 00002 shard.
 # 00001 sha256 e28d9e7c… verified against the repo MANIFEST.tsv.
 #
 # Thinking: reasoning_effort=high for REA-style work; --reasoning-budget stops the documented
@@ -40,7 +41,7 @@
 # Sampling per model card; never raise repeat-penalty above 1.05 (loop hygiene is in the weights).
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Unbound-RCO-IQ3_XXS/RCO-IQ3_XXS/Qwen4-35B-A3B-Unbound-RCO-IQ3_XXS-00001-of-00002.gguf \
-  --ple ~/proj/cpp/llama.cpp/models/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf \
+  --ple ~/proj/cpp/llama.cpp/models/engram/qwen4-engram-bf16.gguf \
   --alias qwen4-35b-a3b-unbound-iq3 \
   --host 0.0.0.0 \
   --port 8001 \

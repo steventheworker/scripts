@@ -33,6 +33,7 @@ Headless mode applies these defaults without asking about each group. Desktop mo
 | Finder | Yes |
 | Docker Desktop | Yes |
 | Browsers | No |
+| IDEs (Xcode, VSCode, JetBrains IDEs, Script Editor, Automator, Shortcuts, etc.) | No |
 | Disable Spotlight indexing | No |
 | iCloud processes | Yes |
 | Apple Intelligence / Siri | Yes |
@@ -40,7 +41,7 @@ Headless mode applies these defaults without asking about each group. Desktop mo
 | Bluetooth / AirPlay / sharing | No |
 | `purge` | Yes |
 
-Quitting Docker Desktop can stop its running containers. Browsers and web servers are left alone by default. The script does not attempt to kill web servers or Docker containers individually.
+Quitting Docker Desktop can stop its running containers. Browsers, IDEs, and web servers are left alone by default. IDEs quit via the same graceful Apple Events flow as browsers, so unsaved work triggers the normal save prompts; JetBrains IDEs installed under `~/Applications/JetBrains Toolbox` (PyCharm, WebStorm) match by name if Launch Services knows them. JetBrains Toolbox itself stays in the utilities group. The script does not attempt to kill web servers or Docker containers individually.
 
 ## What gets recorded and reversed
 
