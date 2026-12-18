@@ -1,0 +1,60 @@
+name: agent-sandbox
+
+services:
+  agent-sandbox:
+    build:
+      context: .
+    image: local/agent-sandbox:latest
+    container_name: agent-sandbox
+
+    # Keep the container alive so interactive `pi` sessions can attach.
+    command: ["sleep", "infinity"]
+
+    init: true
+    restart: unless-stopped
+
+    # Matches the renamed uid/gid 1000 user built in the Dockerfile (and the
+    # Fedora host user) so the bind-mounted workspace is writable without sudo.
+    user: "1000:1000"
+    working_dir: /workspace
+
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    pids_limit: 256
+    mem_limit: ${AGENT_MEM_LIMIT:-3g}
+    cpus: ${AGENT_CPUS:-2.0}
+
+    environment:
+      HOME: /home/agent
+      PI_CODING_AGENT_DIR: /home/agent/.pi/agent
+      PI_OFFLINE: ${PI_OFFLINE:-1}
+      TERM: ${TERM:-xterm-256color}
+
+    volumes:
+      # Container-local Pi profile, settings, and sessions.
+      - agent-home:/home/agent
+      # Dedicated host workspace. `:Z` relabels it for SELinux on Fedora.
+      - ./workspace:/workspace:Z
+      # Per-machine Pi config (models.json, optional settings.json), read-only.
+      - ./config:/config:ro,Z
+
+    networks:
+      - agent-network
+
+    # Lets models.json point at a llama.cpp server on the Linux host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  agent-home:
+
+networks:
+  agent-network:
+    driver: bridge

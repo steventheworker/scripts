@@ -10,6 +10,7 @@ alias update-llama="${(q)_AI_SHELL_DIR}/update-llama.sh"
 alias llama-model="${(q)_AI_SHELL_DIR}/llama-model"
 alias ai-model="${(q)_AI_SHELL_DIR}/ai-model"
 alias "/model"="${(q)_AI_SHELL_DIR}/ai-model"
+alias agent-sandbox="${(q)_AI_SHELL_DIR}/docker/scripts/agent-sandbox"
 alias models="vi ~/scripts/config/llama.cpp-server"
 
 for _ai_source in a.sh pi-wrapper.sh goto.sh gotomodel.sh q.sh; do

@@ -16,6 +16,11 @@ rsync -a \
 --exclude='config/ai-settings' \
 --exclude='config/LOCALHOST_AI_MACHINE_NAME' \
 --exclude='config/HOUSE_CLONE_SCRIPT_PASSWORD' \
+--exclude='shell/ai/docker/.env' \
+--exclude='shell/ai/docker/config/models.json' \
+--exclude='shell/ai/docker/config/settings.json' \
+--exclude='shell/ai/docker/config/AGENTS.md' \
+--exclude='shell/ai/docker/workspace/' \
 ~/scripts/ house:~/scripts
 
 # zshconfig (ZDOTDIR) — config only, never history/sessions/caches

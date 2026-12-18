@@ -1,0 +1,6 @@
+{
+  "theme": "dark",
+  "defaultProvider": "m1",
+  "defaultModel": "ling3-tiny-q6",
+  "defaultThinkingLevel": "high"
+}

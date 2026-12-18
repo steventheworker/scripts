@@ -1,0 +1,13 @@
+[Unit]
+Description=Agent Sandbox (Pi Docker container)
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/scripts/shell/ai/docker/scripts/agent-sandbox up
+ExecStop=%h/scripts/shell/ai/docker/scripts/agent-sandbox down
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

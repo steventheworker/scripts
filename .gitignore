@@ -9,6 +9,13 @@ config/HOUSE_CLONE_SCRIPT_PASSWORD
 config/llama.cpp-server/nohup.out
 config/reclaimRAM.conf
 
+# agent-sandbox per-machine/runtime state
+shell/ai/docker/.env
+shell/ai/docker/config/models.json
+shell/ai/docker/config/settings.json
+shell/ai/docker/config/AGENTS.md
+shell/ai/docker/workspace/
+
 # private scripts
 py/private/
 applescript/private/

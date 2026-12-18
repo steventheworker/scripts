@@ -1,0 +1,17 @@
+{
+  "providers": {
+    "m1": {
+      "baseUrl": "http://192.168.0.182:8001/v1",
+      "api": "openai-completions",
+      "apiKey": "llama.cpp",
+      "models": [
+        {
+          "id": "ling3-tiny-q6",
+          "contextWindow": 65536,
+          "reasoning": true,
+          "input": ["text"]
+        }
+      ]
+    }
+  }
+}
