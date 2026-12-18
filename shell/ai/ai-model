@@ -78,6 +78,12 @@ load_registry() {
       err "invalid model row (provider/model-id|script): $row"
       return 1
     fi
+    # Launchers live in target subfolders (e.g. apple-silicon-16gb/model.sh) but
+    # the path must stay inside the launcher directory.
+    if [[ "$f[2]" == /* || "/$f[2]/" == */../* ]]; then
+      err "invalid launcher path (must be relative to the launcher directory): $f[2]"
+      return 1
+    fi
     machine_row "${f[1]%%/*}" >/dev/null || {
       err "unknown provider '${f[1]%%/*}' in: $row — add a matching name to AI_MACHINES"
       return 1
@@ -191,7 +197,7 @@ server_matches() { # <endpoint> <API model-id>
 
 # The model id currently served locally, mapped back through the registry.
 running_local_model() {
-  local row id port json unknown=""
+  local row id port json unknown="" reported
   local -A running
   for row in "${AI_MODELS[@]}"; do
     split_row "$row"
@@ -206,7 +212,8 @@ running_local_model() {
     if print -r -- "$json" | models_contain "${id#*/}"; then
       print -r -- "$id"; return 0
     fi
-    local reported
+    # declared above: `local reported` inside the loop would print the
+    # previous iteration's value (zsh typeset with no assignment prints)
     reported="$(print -r -- "$json" | jq -r '.data[0].id // empty' 2>/dev/null)"
     [[ -n "$reported" ]] && unknown="$reported"
   done
@@ -264,7 +271,7 @@ setting_set() { # <key> <model-id>
       ' "$PI_SETTINGS" > "$tmp" && command mv "$tmp" "$PI_SETTINGS"
       ;;
     q)
-      err "q is managed by sgpt-model, not ai-model"; return 1
+      err "q is managed by qmodel (DEFAULT_LLM_QUERY_CLI=llm|sgpt), not ai-model"; return 1
       ;;
     *)
       state_set "$key" "$id"
@@ -272,11 +279,25 @@ setting_set() { # <key> <model-id>
   esac
 }
 
-# The model shell_gpt (q) is currently configured to use, from its assembled .sgptrc.
-sgpt_model() {
-  local f="$HOME/.config/shell_gpt/.sgptrc" m
-  [[ -r "$f" ]] || return 1
-  m="$(awk -F= '$1=="DEFAULT_MODEL" { print $2; exit }' "$f")"
+# The model q currently uses, read from the active DEFAULT_LLM_QUERY_CLI's config:
+# llm stores it in default_model.txt, sgpt in the assembled .sgptrc.
+q_model() {
+  local m
+  case "${DEFAULT_LLM_QUERY_CLI:-llm}" in
+    sgpt)
+      local f="$HOME/.config/shell_gpt/.sgptrc"
+      [[ -r "$f" ]] || return 1
+      m="$(awk -F= '$1=="DEFAULT_MODEL" { print $2; exit }' "$f")"
+      ;;
+    llm)
+      local f="$HOME/Library/Application Support/io.datasette.llm/default_model.txt"
+      [[ -r "$f" ]] || return 1
+      m="$(<"$f")"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
   [[ -n "$m" ]] || return 1
   print -r -- "$m"
 }
@@ -287,7 +308,7 @@ setting_rows() {
   local cur
   cur="$(setting_get pi.default 2>/dev/null)"; print -r -- "pi.default|pi default|${cur:-<unset>}"
   cur="$(setting_get goto 2>/dev/null)";       print -r -- "goto|goto|${cur:-<unset>}"
-  cur="$(sgpt_model 2>/dev/null)";           print -r -- "q|q (sgpt)|${cur:-<unset>}"
+  cur="$(q_model 2>/dev/null)"; print -r -- "q|q (DEFAULT_LLM_QUERY_CLI=\"${DEFAULT_LLM_QUERY_CLI:-llm}\")|${cur:-<unset>}"
   cur="$(running_local_model 2>/dev/null)";    print -r -- "server|llama.cpp server|${cur:-<not running>}"
   cur="$(setting_get wf.gatherer 2>/dev/null)";    print -r -- "wf.gatherer|workflow gatherer|${cur:-<unset>}"
   cur="$(setting_get wf.implementer 2>/dev/null)"; print -r -- "wf.implementer|workflow implementer|${cur:-<unset>}"
@@ -533,7 +554,7 @@ menu() {
     [[ -z "$sel" ]] && return 0
     key="${sel##*$'\t'}"
     case "$key" in
-      q) exec "$HOME/.config/shell_gpt/sgpt-model.sh" ;;
+      q) exec "$AI_DIR/qmodel" ;;
       server)
         local id
         id="$(pick_model)" || return 0
@@ -590,13 +611,14 @@ ai-model — manage ai model settings and their llama.cpp servers
   ai-model get <setting>   print the model for <setting>
   ai-model set <setting> <model>   set it
   ai-model ensure <model> [script]  ensure its server is running
-  ai-model variants <model>   show the model's launcher script
+  ai-model variants <model>   show the model's launcher script path
   ai-model endpoint <model>   print the model's server base URL (local models)
   ai-model models          list selectable model ids
   ai-model sync-models     regenerate local providers in models.json
 
 settings: pi.default goto wf.gatherer wf.implementer delegate release-notes server q
 config:   models.conf rows are provider/model-id|script
+          script is relative to the launcher directory and may use target subfolders
           each provider must match a name in AI_MACHINES
           each model ID is unique per provider and matches a launcher --alias
           ai-settings stores key|model selections, including goto

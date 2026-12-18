@@ -1,5 +1,6 @@
 # value can be sgpt or llm
-DEFAULT_LLM_QUERY_CLI="llm"
+DEFAULT_LLM_QUERY_CLI="${DEFAULT_LLM_QUERY_CLI:-llm}"
+export DEFAULT_LLM_QUERY_CLI
 
 function q() {
   "${DEFAULT_LLM_QUERY_CLI}"

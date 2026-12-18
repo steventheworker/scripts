@@ -146,6 +146,27 @@ equal "$(AI_LOCAL_MACHINE=explicit_provider "$ai" endpoint explicit_provider/Oth
 equal "$("$ai" endpoint local/Local)" 'http://127.0.0.1:9010' 'local provider needs no hostname override'
 [[ ! -e "$METADATA_EXECUTED" && ! -e "$LAUNCH_LOG" ]] || fail 'metadata inspection executed a launcher'
 
+# Launchers grouped by target subfolder keep their relative path as the variant.
+mkdir -p "$serve/target/sub dir"
+cat > "$serve/target/sub dir/nested.sh" <<'EOF'
+#!/bin/sh
+llama-server -m Nested.gguf -a Nested -c 2048 --port 9009
+EOF
+chmod +x "$serve/target/sub dir/nested.sh"
+print -r -- 'AI_MODELS+=("custom_gpu/Nested|target/sub dir/nested.sh")' >> "$AI_CONFIG_DIR/models.conf"
+cp "$AI_CONFIG_DIR/models.conf" "$tmp/registry"
+"$ai" sync-models > /dev/null
+equal "$("$ai" variants custom_gpu/Nested)" 'target/sub dir/nested.sh' 'nested launcher keeps its relative path'
+json_check '.providers.custom_gpu.models | any(.id == "Nested" and .contextWindow == 2048 and .reasoning == true)' 'nested launcher metadata'
+json_check '.providers.custom_gpu.models | any(.id == "vendor/Example" and .contextWindow == 4096)' 'top-level launcher still syncs'
+AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/Nested > /dev/null
+equal "$(tail -1 "$LAUNCH_LOG")" 'local:Nested' 'nested launcher is launched by relative path'
+serving Other
+TEST_REMOTE_MODEL=Nested "$ai" ensure custom_gpu/Nested > /dev/null
+[[ "$(<"$SSH_LOG")" == *'target/sub\ dir/nested.sh'* ]] || fail 'remote nested path quoting'
+rm -f "$LAUNCH_LOG"
+serving vendor/Example
+
 # Editing only a launcher refreshes only its own metadata.
 cp "$serve/think.sh" "$tmp/think-launcher"
 print -r -- 'llama-server -m New.gguf -a vendor/Example-think -c 16384 --port 9009 --reasoning-budget 0' > "$serve/think.sh"
@@ -249,6 +270,13 @@ for invalid_row in \
   unchanged
   cp "$tmp/registry" "$AI_CONFIG_DIR/models.conf"
 done
+for escaping_row in 'local/Escape|../escape.sh' 'local/Escape|target/../../escape.sh' 'local/Absolute|/tmp/escape.sh'; do
+  print -r -- "AI_MODELS=(\"$escaping_row\")" >> "$AI_CONFIG_DIR/models.conf"
+  reject "$ai" sync-models
+  [[ "$(<"$tmp/stderr")" == *'launcher path'* ]] || fail 'launcher path must stay inside the launcher directory'
+  unchanged
+  cp "$tmp/registry" "$AI_CONFIG_DIR/models.conf"
+done
 for invalid_json in 'not JSON' '{} {}'; do
   print -r -- "$invalid_json" > "$PI_CODING_AGENT_DIR/models.json"
   reject "$ai" sync-models
@@ -263,6 +291,10 @@ reject "$ai" ensure custom_gpu/vendor/Example think.sh
 AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/vendor/Example-think > /dev/null
 equal "$(tail -1 "$LAUNCH_LOG")" 'local:vendor/Example-think' 'same-GGUF variant must start its own launcher'
 equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" list | awk '/^llama.cpp server/ {print $NF}')" 'custom_gpu/vendor/Example-think' 'running display preserves full slash-containing API ID'
+equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" list | wc -l | tr -d ' ')" 9 'running display stays one line per setting'
+serving unknown-model
+equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" list | awk '/^llama.cpp server/ {print $NF}')" 'unknown-model' 'unregistered running model is displayed'
+equal "$(AI_LOCAL_MACHINE=custom_gpu "$ai" list | wc -l | tr -d ' ')" 9 'list must not echo per-row scratch variables'
 AI_LOCAL_MACHINE=custom_gpu "$ai" ensure custom_gpu/vendor/Example > /dev/null
 equal "$(tail -1 "$LAUNCH_LOG")" 'local:vendor/Example' 'ID prefix must not match another alias'
 cp "$LAUNCH_LOG" "$tmp/launched-before"
@@ -334,14 +366,55 @@ chmod +x "$tmp/bin/git" "$tmp/bin/cmake"
 reject env GIT_FAIL=1 "$root/shell/ai/update-llama.sh"
 [[ "$(<"$BUILD_LOG")" != *cmake* ]] || fail 'build continued after failed pull'
 
+# q row reflects DEFAULT_LLM_QUERY_CLI; qmodel routes to the matching picker.
+mkdir -p "$HOME/.config/shell_gpt" "$HOME/Library/Application Support/io.datasette.llm"
+cat > "$HOME/.config/shell_gpt/sgpt-model.sh" <<'EOF'
+#!/bin/sh
+printf 'sgpt:%s\n' "$*"
+EOF
+chmod +x "$HOME/.config/shell_gpt/sgpt-model.sh"
+print -r -- 'DEFAULT_MODEL=openai/sgpt-model' > "$HOME/.config/shell_gpt/.sgptrc"
+[[ "$("$ai" list)" == *'q (DEFAULT_LLM_QUERY_CLI="llm")'* ]] || fail 'q row shows the active query CLI'
+equal "$(DEFAULT_LLM_QUERY_CLI=sgpt "$ai" list | awk '/^q \(/ {print $NF}')" 'openai/sgpt-model' 'q row reads the sgpt default model'
+equal "$(DEFAULT_LLM_QUERY_CLI=sgpt "$root/shell/ai/qmodel" my-profile)" 'sgpt:my-profile' 'qmodel routes to sgpt-model'
+reject env DEFAULT_LLM_QUERY_CLI=bogus "$root/shell/ai/qmodel"
+cat > "$tmp/bin/llm" <<'EOF'
+#!/bin/sh
+case "$1 $2" in
+  "openai endpoint") printf '[{"model_id":"gpt-x","aliases":["gx"]}]\n' ;;
+  "models list") case "$4" in gpt-x) printf '[{"model_id":"gpt-x"}]\n' ;; *) printf '[]\n' ;; esac ;;
+  "models default") printf '%s\n' "$3" > "$HOME/Library/Application Support/io.datasette.llm/default_model.txt" ;;
+esac
+EOF
+chmod +x "$tmp/bin/llm"
+"$root/shell/ai/qmodel" gpt-x > /dev/null
+equal "$(<"$HOME/Library/Application Support/io.datasette.llm/default_model.txt")" 'gpt-x' 'qmodel switches the llm default model'
+equal "$("$ai" list | awk '/^q \(/ {print $NF}')" 'gpt-x' 'q row reads the llm default model'
+reject "$root/shell/ai/qmodel" unknown-model
+
+# llama-model discovers launchers nested under target subfolders.
+mkdir -p "$tmp/shell" "$tmp/lm-serve/target/nested" "$tmp/lm-serve/other"
+cp -R "$root/shell/ai" "$tmp/shell/ai"
+print -r -- '#!/bin/zsh' > "$tmp/shell/ai/kill-llama.sh"
+printf '#!/bin/sh\ntouch "$LM_RAN"\n' > "$tmp/lm-serve/target/nested/lm.sh"
+printf '#!/bin/sh\ntouch "$LM_RAN"\n' > "$tmp/lm-serve/other/second.sh"
+printf 'decoy\n' > "$tmp/lm-serve/notes.txt"
+LM_RAN="$tmp/lm-ran" AI_CONFIG_DIR="$AI_CONFIG_DIR" AI_SERVE_DIR="$tmp/lm-serve" \
+  zsh -c 'printf "\n" | TERM=dumb zsh "$1"' test "$tmp/shell/ai/llama-model" > "$tmp/llama-model.out" 2>&1 || fail 'llama-model failed on nested launchers'
+[[ -e "$tmp/lm-ran" ]] || fail 'llama-model did not run the selected nested launcher'
+[[ "$(<"$tmp/llama-model.out")" == *'other/second.sh'* && "$(<"$tmp/llama-model.out")" == *'target/nested/lm.sh'* ]] || fail 'llama-model menu must list nested launchers by relative path'
+[[ "$(<"$tmp/llama-model.out")" != *notes.txt* ]] || fail 'llama-model listed a non-.sh file'
+mkdir -p "$tmp/lm-empty"
+reject env AI_CONFIG_DIR="$AI_CONFIG_DIR" AI_SERVE_DIR="$tmp/lm-empty" HOME="$HOME" TERM=dumb zsh "$tmp/shell/ai/llama-model"
+[[ "$(<"$tmp/stdout")" == *'No scripts matching'* ]] || fail 'empty launcher directory diagnostic'
+
 # Every shipped row now generates a separate Pi model with a matching alias.
 AI_CONFIG_DIR="$root/config" "$ai" sync-models > /dev/null
 json_check '[.providers.m1.models[], .providers.m4.models[]] | length == 18' 'all 18 launchers must remain independently selectable'
-json_check '.providers.m4.models | any(.id == "Ling-3.0-tiny" and .contextWindow == 140000 and .reasoning == false)' 'base Ling uses only its own metadata'
-json_check '.providers.m4.models | any(.id == "Ling-3.0-tiny-think" and .contextWindow == 65536 and .reasoning == true)' 'thinking Ling uses only its own metadata'
-json_check '.providers.m1.models | any(.id == "Qwen3.6-14B" and .contextWindow == 32768)' 'shipped 14B context comes from launcher'
-json_check '.providers.m1.models | any(.id == "Qwen3.6-27B-think" and .reasoning == false)' 'existing think launcher flags are preserved'
-equal "$(AI_CONFIG_DIR="$root/config" "$ai" variants m1/Qwen4-35b-a3b-iq3)" 'qwen4-35b-a3b-iq3.sh' 'IQ3 has its own ID/launcher'
+json_check '.providers.m4.models | any(.id == "ling3-tiny-q6" and .contextWindow == 65536 and .reasoning == true)' 'shipped launcher metadata comes from its script'
+json_check '.providers.m1.models | any(.id == "inkling2-mini-iq3" and .contextWindow == 32768)' 'nested target launcher context comes from launcher'
+json_check '.providers.m1.models | any(.id == "qwen4-35b-a3b-unbound-iq3" and .contextWindow == 32768)' 'unbound launcher context comes from launcher'
+equal "$(AI_CONFIG_DIR="$root/config" "$ai" variants m1/qwen4-35b-a3b-unbound-iq3)" 'apple-silicon-16gb/qwen4-35b-a3b-unbound-iq3.sh' 'IQ3 has its own ID/launcher'
 
 while IFS='|' read -r key model; do
   [[ "$model" == (m1|m4)/* ]] || continue

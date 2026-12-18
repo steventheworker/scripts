@@ -4,15 +4,17 @@
 AI_DIR="${0:A:h}"
 CONFIG_DIR="${AI_CONFIG_DIR:-${AI_DIR:h:h}/config}"
 SCRIPT_DIR="${AI_SERVE_DIR:-$CONFIG_DIR/llama.cpp-server}"
-SCRIPT_PATTERN="*.sh"
+SCRIPT_PATTERN="**/*.sh"
 
-# Find all matching scripts.
-# The '~' tells Zsh to evaluate the '*' inside the variable as a glob pattern!
+# Launchers are grouped by target (apple-silicon-16gb/, 16gb-vram/, ...), so collect
+# every nested script and label it by its path inside the launcher directory.
+# The '~' tells Zsh to evaluate the pattern inside the variable as a glob.
 scripts=()
-for file in "$SCRIPT_DIR"/$~SCRIPT_PATTERN(N); do
-    [ -e "$file" ] || continue
-    scripts+=("$(basename "$file")")
+for file in "$SCRIPT_DIR"/$~SCRIPT_PATTERN(N.); do
+    [ -f "$file" ] || continue
+    scripts+=("${file#$SCRIPT_DIR/}")
 done
+scripts=(${(o)scripts})
 
 if (( ${#scripts} == 0 )); then
     echo "❌ No scripts matching '$SCRIPT_PATTERN' found in $SCRIPT_DIR"

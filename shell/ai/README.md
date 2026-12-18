@@ -24,8 +24,10 @@ to the separate small-model harness, not to model selection or serving.
 
 ## Add a GGUF / serving configuration
 
-1. Create an executable launcher in `config/llama.cpp-server/`. For example,
-   `my-model-q4.sh`:
+1. Create an executable launcher in `config/llama.cpp-server/`. Launchers are
+   grouped by target in subfolders (for example `apple-silicon-16gb/`,
+   `16gb-vram/`); a top-level launcher still works. For example,
+   `apple-silicon-16gb/my-model-q4.sh`:
 
    ```sh
    #!/bin/sh
@@ -41,13 +43,17 @@ to the separate small-model harness, not to model selection or serving.
 
    Use your own binary/model paths and hardware flags. Set an appropriate
    listening host if remote clients should connect; protect that endpoint.
-   Run `chmod +x config/llama.cpp-server/my-model-q4.sh`.
+   Run `chmod +x config/llama.cpp-server/apple-silicon-16gb/my-model-q4.sh`.
 
 2. Add **two fields** to `AI_MODELS` in `config/models.conf`:
 
    ```zsh
-   "local/MyModel-q4|my-model-q4.sh"
+   "local/MyModel-q4|apple-silicon-16gb/my-model-q4.sh"
    ```
+
+   The script path is relative to `config/llama.cpp-server/` and may name a
+   target subfolder; `llama-model` lists it the same way (`target/script.sh`).
+   Paths must stay inside the launcher directory (no absolute paths, no `..`).
 
    **The provider is the machine key.** Configure it once in `AI_MACHINES`, e.g.
    `"local||127.0.0.1"` for the example above. For a remote machine, a row like
@@ -65,11 +71,11 @@ to the separate small-model harness, not to model selection or serving.
    Open Pi's `/model` again to reload its configuration.
 
 The launcher is the source for GGUF basename, context, reasoning flags, and
-port. Its filename labels the configuration in the shell picker; there is no
-separate `variant` field or second variant menu. Each ID selects one launcher:
+port. Its relative path labels the configuration in the shell picker; there is
+no separate `variant` field or second variant menu. Each ID selects one launcher:
 
 ```sh
-ai-model variants local/MyModel-q4  # show its script filename
+ai-model variants local/MyModel-q4  # show its launcher script path
 ai-model ensure local/MyModel-q4    # start/reuse that configuration
 ```
 
@@ -223,7 +229,8 @@ when no longer needed, and reselect its default under the new provider if needed
   Without it, the local checkout's home-relative path is mirrored remotely.
   SSH aliases must be explicitly listed in `~/.ssh/config` for auto-launch.
 
-`llama-model` shares the config/launcher-directory overrides. `pi ls` finds
+`llama-model` shares the config/launcher-directory overrides and collects every
+nested `**/*.sh` launcher, sorted by relative path. `pi ls` finds
 `fzf` on PATH, not at a Homebrew-specific location. `update-llama` accepts
 `LLAMA_CPP_DIR`, `LLAMA_BUILD_JOBS`, and extra CMake arguments (for example
 `-DGGML_CUDA=ON`); it no longer forces Metal on every platform.

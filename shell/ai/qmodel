@@ -1,0 +1,53 @@
+#!/usr/bin/env zsh
+# qmodel - pick the model used by q for the active DEFAULT_LLM_QUERY_CLI (llm|sgpt).
+# With a profile/model argument it switches directly; with none it renders a picker.
+emulate -L zsh
+setopt localoptions pipefail
+
+cli="${DEFAULT_LLM_QUERY_CLI:-llm}"
+
+case "$cli" in
+  sgpt)
+    exec "$HOME/.config/shell_gpt/sgpt-model.sh" "$@"
+    ;;
+  llm)
+    LLM_DIR="$HOME/Library/Application Support/io.datasette.llm"
+    local models current target choice
+
+    models=$(llm openai endpoint list --json 2>/dev/null \
+      | jq -r '.[] | .model_id + " (" + ((.aliases // []) | join(", ")) + ")"')
+    [[ -n "$models" ]] || { echo "no local models registered — try: llm openai endpoint add URL --model NAME --alias ALIAS" >&2; exit 1; }
+
+    current=$(cat "$LLM_DIR/default_model.txt" 2>/dev/null)
+    echo ""
+    echo "current: ${current:-<none>}"
+    echo ""
+
+    if [[ -z "$1" ]]; then
+      if command -v fzf >/dev/null 2>&1 && [[ -r /dev/tty ]]; then
+        choice=$(printf '%s\n' "$models" \
+          | fzf --height=40% --reverse --prompt='llm model > ' \
+                --header='Select default llm model')
+      else
+        printf '%s\n' "$models"
+        printf 'model: '
+        read -r choice
+      fi
+      [[ -n "$choice" ]] || { echo "no switch performed"; exit 0; }
+      target="${choice%% *}"
+    else
+      target="${1%% *}"
+    fi
+
+    if ! llm models list -q "$target" --json | jq -e 'length > 0' >/dev/null 2>&1; then
+      echo "unknown model: $target" >&2
+      exit 1
+    fi
+    llm models default "$target" >/dev/null || { echo "switch failed" >&2; exit 1; }
+    echo "✅ switched to $(cat "$LLM_DIR/default_model.txt")"
+    ;;
+  *)
+    echo "qmodel: unknown DEFAULT_LLM_QUERY_CLI: $cli (expected llm or sgpt)" >&2
+    exit 2
+    ;;
+esac
