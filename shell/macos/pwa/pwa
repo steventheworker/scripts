@@ -1,0 +1,130 @@
+#!/bin/zsh
+# pwa - inspect Safari web app containers (com.apple.Safari.WebApp.<UUID>)
+#
+# Usage:
+#   pwa                list all containers: size, name/website, bundle identifier
+#   pwa <target>       show details for one (uuid, folder name, or path)
+#
+# Safari stores each "Add to Dock" web app as an .app bundle in ~/Applications
+# whose CFBundleIdentifier matches the container's UUID. If that bundle has been
+# deleted, we fall back to the domains Safari recorded inside the container.
+
+set -u
+emulate -L zsh
+
+CONTAINERS_DIR="$HOME/Library/Containers/com.apple.Safari.WebApp/Data/Library/Containers"
+
+typeset -A PLISTS
+index_apps() {
+  local app plist bid uuid
+  for app in "$HOME"/Applications/**/*.app(N) /Applications/**/*.app(N); do
+    plist="$app/Contents/Info.plist"
+    [[ -f "$plist" ]] || continue
+    bid=$(plutil -extract CFBundleIdentifier raw -o - "$plist" 2>/dev/null) || continue
+    [[ "$bid" == com.apple.Safari.WebApp.* ]] || continue
+    uuid="${bid#com.apple.Safari.WebApp.}"
+    PLISTS[$uuid]="$plist"
+  done
+}
+
+# Top domains Safari recorded in an orphaned container, comma separated.
+container_domains() {
+  local db="$1/Library/WebKit/WebsiteData/ResourceLoadStatistics/observations.db"
+  local domains
+  [[ -f "$db" ]] || return 0
+  domains=$(sqlite3 -readonly "$db" \
+    "select registrableDomain from ObservedDomains where hadUserInteraction=1 order by lastSeen desc limit 3" 2>/dev/null)
+  if [[ -z "$domains" ]]; then
+    domains=$(sqlite3 -readonly "$db" \
+      "select registrableDomain from ObservedDomains order by lastSeen desc limit 3" 2>/dev/null)
+  fi
+  print -rn -- "${domains//$'\n'/, }"
+}
+
+human_kb() {
+  awk -v kb="$1" 'BEGIN {
+    if (kb >= 1048576) printf "%.1fG", kb/1048576;
+    else if (kb >= 1024) printf "%.1fM", kb/1024;
+    else printf "%dK", kb;
+  }'
+}
+
+dir_kb() {
+  local kb
+  read -r kb _ < <(du -sk "$1" 2>/dev/null)
+  print -r -- "${kb:-0}"
+}
+
+show_one() {
+  local dir="$1" uuid plist name url manifest domains
+  uuid="${dir##*com.apple.Safari.WebApp.}"
+  plist="${PLISTS[$uuid]:-}"
+  if [[ -n "$plist" ]]; then
+    name=$(plutil -extract CFBundleName raw -o - "$plist" 2>/dev/null)
+    url=$(plutil -extract Manifest.start_url raw -o - "$plist" 2>/dev/null)
+    manifest=$(plutil -extract Manifest.name raw -o - "$plist" 2>/dev/null)
+    print -r -- "${dir:t}"
+    print -r -- "  name:     ${name:--}"
+    print -r -- "  url:      ${url:--}"
+    print -r -- "  manifest: ${manifest:--}"
+    print -r -- "  app:      ${plist%/Contents/Info.plist}"
+    print -r -- "  size:     $(human_kb "$(dir_kb "$dir")")"
+    return
+  fi
+  domains=$(container_domains "$dir")
+  print -r -- "${dir:t}"
+  print -r -- "  name:     (no .app bundle found)"
+  print -r -- "  domains:  ${domains:-none recorded}"
+  print -r -- "  size:     $(human_kb "$(dir_kb "$dir")")"
+}
+
+index_apps
+
+if (( $# > 0 )); then
+  target="$1"
+  if [[ -d "$target" ]]; then
+    dir="${target:A}"
+  elif [[ -d "$CONTAINERS_DIR/$target" ]]; then
+    dir="$CONTAINERS_DIR/$target"
+  elif [[ -d "$CONTAINERS_DIR/com.apple.Safari.WebApp.$target" ]]; then
+    dir="$CONTAINERS_DIR/com.apple.Safari.WebApp.$target"
+  else
+    print -u2 "pwa: no such folder: $target"
+    exit 1
+  fi
+  show_one "${dir%/}"
+  exit 0
+fi
+
+# Build sizes in one pass, then walk each container.
+typeset -A SIZES
+while read -r kb dir; do
+  SIZES[${dir:t}]=$kb
+done < <(du -sk "$CONTAINERS_DIR"/com.apple.Safari.WebApp.*(N/) 2>/dev/null)
+
+rows=()
+for dir in "$CONTAINERS_DIR"/com.apple.Safari.WebApp.*(N/); do
+  dir="${dir%/}"
+  uuid="${dir:t}"
+  uuid="${uuid#com.apple.Safari.WebApp.}"
+  kb="${SIZES[${dir:t}]:-0}"
+  plist="${PLISTS[$uuid]:-}"
+  if [[ -n "$plist" ]]; then
+    name=$(plutil -extract CFBundleName raw -o - "$plist" 2>/dev/null)
+    url=$(plutil -extract Manifest.start_url raw -o - "$plist" 2>/dev/null)
+    label="${name:--}"
+    detail="${url:--}"
+  else
+    domains=$(container_domains "$dir")
+    label="(orphan)"
+    detail="${domains:-no domains recorded}"
+  fi
+  rows+=("$(printf '%012d' "$kb")"$'\t'"${dir:t}"$'\t'"$label"$'\t'"$detail")
+done
+
+print -r -- "$(printf '%8s  %-28s  %-42s  %s' "SIZE" "NAME" "WEBSITE" "BUNDLE ID")"
+print -r -- "$(printf '%8s  %-28s  %-42s  %s' "--------" "----------------------------" "------------------------------------------" "------------------------------------------")"
+print -rl -- "${rows[@]}" | sort -rn | while IFS=$'\t' read -r kb folder label detail; do
+  kb=$(( 10#$kb ))
+  printf '%8s  %-28.28s  %-42.42s  %s\n' "$(human_kb "$kb")" "$label" "$detail" "$folder"
+done
