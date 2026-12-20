@@ -7,7 +7,7 @@
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/orcarouter_Qwen3.8-27B-Uncensored-IQ2_M.gguf \
   --mmproj ~/proj/cpp/llama.cpp/models/mmproj-orcarouter_Qwen3.8-27B-Uncensored-f16.gguf \
-  --alias qwen38-27b-orcarouter-iq2 \
+  --alias qwen3.8-27b-orcarouter-iq2 \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \

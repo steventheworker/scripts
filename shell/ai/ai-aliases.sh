@@ -3,11 +3,13 @@ typeset -g _AI_SHELL_DIR="${${(%):-%x}:A:h}"
 
 alias reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/reclaimRAM/reclaimRAM.sh"
 alias undo-reclaimRAM="${(q)_AI_SHELL_DIR:h}/macos/reclaimRAM/undo-reclaimRAM.sh"
+alias reclaimDisk="${(q)_AI_SHELL_DIR:h}/macos/reclaimDisk/reclaimDisk.sh"
 
 alias kill-llama="zsh ${(q)_AI_SHELL_DIR}/kill-llama.sh"
 alias update-llama="${(q)_AI_SHELL_DIR}/update-llama.sh"
 
 alias llama-model="${(q)_AI_SHELL_DIR}/llama-model"
+alias llama-models="cd ~/proj/cpp/llama.cpp/models && l"
 alias ai-model="${(q)_AI_SHELL_DIR}/ai-model"
 alias "/model"="${(q)_AI_SHELL_DIR}/ai-model"
 alias agent-sandbox="${(q)_AI_SHELL_DIR}/docker/scripts/agent-sandbox"

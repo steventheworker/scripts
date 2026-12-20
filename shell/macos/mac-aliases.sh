@@ -3,6 +3,7 @@
 [[ -f "$HOME/scripts/shell/macos/goop.sh" ]] && source "$HOME/scripts/shell/macos/goop.sh"
 [[ -f "$HOME/scripts/shell/macos/clam.sh" ]] && source "$HOME/scripts/shell/macos/clam.sh"
 alias sidecar="~/scripts/swift/sidecar"
+alias pwa="~/scripts/shell/macos/pwa/pwa"
 
 # machine-sync scripts
 alias house-install="~/scripts/shell/macos/sync/house-install"
@@ -25,6 +26,27 @@ alias vlc="open -a '$HOME/Library/Developer/Xcode/DerivedData/vlcwrapper-dhdnggk
 
 # utilities
 alias restore-clamshell="~/scripts/swift/restore-clamshell"
+
+   # Resolve a macOS alias/bookmark file to its real path (needs Xcode CLT for `swift`).
+resolve-alias() {
+  local f=${~1:?usage: resolve-alias <path-to-alias-file>}
+  swift - "$f" <<'SWIFT'
+    import Foundation
+    let p = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ""
+    func fail(_ m: String) -> Never {
+      FileHandle.standardError.write(Data((m + "\n").utf8))
+      exit(1)
+    }
+    guard let url = try? URL(resolvingAliasFileAt: URL(fileURLWithPath: p), options: [.withoutUI]) else {
+      fail("not a bookmark: \(p)")
+    }
+    let target = url.resolvingSymlinksInPath().path
+    guard FileManager.default.fileExists(atPath: target) else {
+      fail("target no longer exists: \(target)")
+    }
+    print(target)
+SWIFT
+}
 
 # equivalent:
 # objc 'NSLog(@"hello world");'

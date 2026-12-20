@@ -19,8 +19,32 @@ a() {
         r)
             pi --no-session
             ;;
+        s)
+            echo "fedora agent-sandbox —since mac docker is not ram-efficient"
+            ssh -t fedora 'agent-sandbox; exec bash -i'
+#            agent-sandbox # todo: make config/ decide if we use local/external agent-sandbox (default should be local)
+            ;;
+        sf)
+            echo "fedora agent-sandbox (repl) —since mac docker is not ram-efficient"
+            ssh -t fedora 'agent-sandbox fresh; exec bash -i'
+#            agent-sandbox fresh # todo: make config/ decide if we use local/external agent-sandbox (default should be local)
+            ;;
+        sr)
+            a sf
+            ;;
+        sc)
+            echo "fedora agent-sandbox (repl) —since mac docker is not ram-efficient"
+            ssh -t fedora 'agent-sandbox clean; exec bash -i'
+#            agent-sandbox clean # todo: make config/ decide if we use local/external agent-sandbox (default should be local)
+            ;;
+        c)
+            a sc
+            ;;
+        clean)
+            a sc
+            ;;
         "")
-            pi
+            pi -c
             ;;
         *)
             pi "$@"

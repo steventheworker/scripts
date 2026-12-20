@@ -7,6 +7,8 @@ scripts i've accumulated
 shell/
 - `ai/` scripts for llama.cpp, pi, shell-gpt (/model alias to set default model for specific tasks); [setup and adding models](shell/ai/README.md)
 - `macos/sync scripts` (mac to mac, fedora, antix, github obsidian)
+- `macos/pwa/` — inspect Safari "Add to Dock" web app containers (`pwa`)
+- `macos/reclaimDisk/` — reclaim web app container disk space (`reclaimDisk`, dry-run by default)
 - `macos/login_scripts/` used by `applescript/login-script-picker.applescript` (applescript gui for deciding what to do at login (composite shell script)) —set login script in [PicoHook](https://github.com/steventheworker/) settings
 
 applescript/

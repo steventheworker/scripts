@@ -8,7 +8,7 @@
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Qwen3.8-27B-UD-IQ3_XXS.gguf \
   --mmproj ~/proj/cpp/llama.cpp/models/mmproj-F16.gguf \
-  --alias qwen38-27b-iq3 \
+  --alias qwen3.8-27b-iq3 \
   --host 0.0.0.0 \
   --port 8001 \
   -ngl 99 \
