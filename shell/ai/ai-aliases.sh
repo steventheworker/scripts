@@ -21,6 +21,9 @@ done
 unset _ai_source
 
 
+# codex / chatgpt subscription usage (reads pi's OAuth token in ~/.pi/agent/auth.json)
+alias codex-usage="${(q)_AI_SHELL_DIR}/usage/codex-usage.sh"
+
 # pi
 function pir() {
   pi --no-session

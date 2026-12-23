@@ -3,7 +3,7 @@ DEFAULT_LLM_QUERY_CLI="${DEFAULT_LLM_QUERY_CLI:-llm}"
 export DEFAULT_LLM_QUERY_CLI
 
 function q() {
-  "${DEFAULT_LLM_QUERY_CLI}"
+  "${DEFAULT_LLM_QUERY_CLI}" "$@"
 }
 function qr() {
   "${DEFAULT_LLM_QUERY_CLI}m"
