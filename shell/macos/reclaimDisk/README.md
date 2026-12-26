@@ -1,5 +1,7 @@
 # reclaimDisk
 
+- `.pi/skills/reclaim-wizard/SKILL.md` —natural language alternative to running reclaimRAM or reclaimDisk
+
 Reclaim disk space used by Safari "Add to Dock" web app containers.
 Aliased as `reclaimDisk` in `shell/ai/ai-aliases.sh` (same pattern as `reclaimRAM`).
 

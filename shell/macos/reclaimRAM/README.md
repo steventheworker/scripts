@@ -8,6 +8,7 @@ This folder contains a small, reversible cleanup workflow for preparing a Mac to
 - `undo-reclaimRAM` — restores the GPU limit and Spotlight state, and reopens apps that were actually quit.
 - `reclaimRAM-common.sh` — shared helpers; keep it beside the two scripts.
 - `reclaimRAM.conf.example` — optional configuration template.
+- `.pi/skills/reclaim-wizard/SKILL.md` —natural language alternative to running reclaimRAM or reclaimDisk
 
 ## Install
 
