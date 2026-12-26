@@ -26,6 +26,8 @@ alias vlc="open -a '$HOME/Library/Developer/Xcode/DerivedData/vlcwrapper-dhdnggk
 
 # utilities
 alias restore-clamshell="~/scripts/swift/restore-clamshell"
+alias mouse-pairing='exec "$HOME/scripts/swift/bluetooth/_logi-pairing.sh" mouse "$@"'
+alias keyboard-pairing='exec "$HOME/scripts/swift/bluetooth/_logi-pairing.sh" keyboard "$@"'
 
    # Resolve a macOS alias/bookmark file to its real path (needs Xcode CLT for `swift`).
 resolve-alias() {
