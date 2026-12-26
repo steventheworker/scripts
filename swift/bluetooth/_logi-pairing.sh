@@ -4,6 +4,16 @@ set -euo pipefail
 
 root=${0:A:h:h:h}
 
+if (( $# == 0 )); then
+    choice=$(/usr/bin/osascript -e 'button returned of (display dialog "Which Logitech device do you want to pair?" buttons {"Cancel", "Keyboard", "Mouse"} default button "Mouse")') || exit 0
+    case "$choice" in
+        Mouse) set -- mouse ;;
+        Keyboard) set -- keyboard ;;
+        Cancel) exit 0 ;;
+        *) print -u2 -- "Unexpected device choice: $choice"; exit 2 ;;
+    esac
+fi
+
 source_dir="$root/swift/bluetooth"
 cache="$root/.compiled/bluetooth"
 # Do not reuse a copied binary built against another Mac's OS/architecture.
