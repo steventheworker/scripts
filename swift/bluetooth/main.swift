@@ -22,6 +22,7 @@ struct Options {
     init(_ args: [String]) throws {
         guard let kind = args.first else { throw PairingFailure(2, "Missing device kind.") }
         profile = try DeviceProfile.named(kind)
+        manual = profile.kind == "keyboard"
         var index = 1
         while index < args.count {
             switch args[index] {
@@ -222,7 +223,11 @@ final class PairingSession: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     func manualNotice(_ reason: String) {
         guard !manualNoticePrinted else { return }
         manualNoticePrinted = true
-        log("[manual fallback] \(reason) If the \(options.profile.name) dialog is visible, click Connect within \(max(0, Int(deadline - now()))) s. No Settings navigation required.")
+        if options.profile.kind == "keyboard" {
+            log("[manual fallback] \(reason) Complete the macOS keyboard pairing prompt yourself; type any displayed code on the K250 and press Return within \(max(0, Int(deadline - now()))) s. No code will be guessed or auto-typed.")
+        } else {
+            log("[manual fallback] \(reason) If the \(options.profile.name) dialog is visible, click Connect within \(max(0, Int(deadline - now()))) s. No Settings navigation required.")
+        }
     }
     func verify() {
         verificationInFlight = true
