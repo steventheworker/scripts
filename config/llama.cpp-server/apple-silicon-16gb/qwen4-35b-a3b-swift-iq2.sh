@@ -3,17 +3,18 @@
 # The Swift team explicitly recommends xhigh reasoning effort.
 # The template rejects minimal, medium and max, so Pi sends these instead.
 # pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+# pi-thinking-default: xhigh
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
   --model ~/proj/cpp/llama.cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf \
   --ple ~/proj/cpp/llama.cpp/models/engram/qwen4-engram-bf16.gguf \
   --alias qwen4-35b-a3b-swift-iq2 \
   --host 0.0.0.0 \
   --port 8001 \
-  -ngl 1 \
+  -ngl 99 \
   -fa on \
   -np 1 \
   -b 512 \
-  -c 26000 \
+  -c 28000 \
   -t 4 \
   --load-mode mmap \
   --lazy-mode auto \

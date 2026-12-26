@@ -43,6 +43,9 @@ a() {
         clean)
             a sc
             ;;
+        n)
+            pi
+            ;;
         "")
             pi -c
             ;;

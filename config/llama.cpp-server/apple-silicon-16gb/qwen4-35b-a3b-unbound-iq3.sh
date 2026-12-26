@@ -40,7 +40,7 @@
 # vanity: at ~12 t/s, 6000 tokens is ~8 minutes. Drop both for chat (low + 5000).
 # Sampling per model card; never raise repeat-penalty above 1.05 (loop hygiene is in the weights).
 nohup ~/proj/cpp/llama.cpp/build/bin/llama-server \
-  --model ~/proj/cpp/llama.cpp/models/Unbound-RCO-IQ3_XXS/RCO-IQ3_XXS/Qwen4-35B-A3B-Unbound-RCO-IQ3_XXS-00001-of-00002.gguf \
+  --model ~/proj/cpp/llama.cpp/models/Qwen4-35B-A3B-Unbound-RCO-IQ3_XXS-00001-of-00002.gguf \
   --ple ~/proj/cpp/llama.cpp/models/engram/qwen4-engram-bf16.gguf \
   --alias qwen4-35b-a3b-unbound-iq3 \
   --host 0.0.0.0 \

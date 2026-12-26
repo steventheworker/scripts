@@ -1,3 +1,12 @@
+git() {
+    if [ $# -eq 0 ]; then
+      command git
+      sleep 0.333
+      location_alias git
+    else
+      command git "$@"
+    fi
+}
 g() {
     if [ $# -eq 0 ]; then
         git status

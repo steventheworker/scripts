@@ -1,5 +1,5 @@
 # Read literal llama-server flags, never source/eval/execute a launcher.
-# Output: gguf basename | context | reasoning(0/1) | port | API aliases | Pi thinking levels
+# Output: gguf basename | context | reasoning(0/1) | port | API aliases | Pi thinking levels | Pi thinking default
 # This is intentionally not a shell interpreter: calculated arguments must be
 # replaced with literal values in the launcher before they can be synced.
 serve_metadata() {
@@ -74,15 +74,26 @@ serve_metadata() {
   # xhigh and max only appear when mapped. A template that rejects a level
   # fails the request, so the launcher declares the levels Pi may send:
   #   # pi-thinking-levels: minimal=low medium=high xhigh=xhigh
-  local line trimmed pairs="" thinking_map='{}'
+  # It may also name the startup level sync selects for this model:
+  #   # pi-thinking-default: xhigh
+  local line trimmed pairs="" default_level="" thinking_map='{}'
   for line in "${(@f)text}"; do
     trimmed="${line#"${line%%[![:space:]]*}"}"
     [[ "$trimmed" == '#'* ]] || continue
     trimmed="${trimmed#\#}"
     trimmed="${trimmed#"${trimmed%%[![:space:]]*}"}"
-    [[ "$trimmed" == pi-thinking-levels:* ]] || continue
-    [[ -z "$pairs" ]] || { err "$file: repeated pi-thinking-levels directive"; return 1; }
-    pairs="${trimmed#*:}"
+    case "$trimmed" in
+      pi-thinking-levels:*)
+        [[ -z "$pairs" ]] || { err "$file: repeated pi-thinking-levels directive"; return 1; }
+        pairs="${trimmed#*:}"
+        ;;
+      pi-thinking-default:*)
+        [[ -z "$default_level" ]] || { err "$file: repeated pi-thinking-default directive"; return 1; }
+        default_level="${trimmed#*:}"
+        default_level="${default_level#"${default_level%%[![:space:]]*}"}"
+        default_level="${default_level%"${default_level##*[![:space:]]}"}"
+        ;;
+    esac
   done
   if [[ -n "${pairs//[[:space:]]/}" ]]; then
     local -A seen_level
@@ -107,5 +118,24 @@ serve_metadata() {
       | from_entries
     ')" || { err "$file: invalid pi-thinking-levels directive"; return 1; }
   fi
-  print -r -- "$gguf|$context|$reasoning|$port|$api_aliases|$thinking_map"
+  if [[ -n "$default_level" ]]; then
+    [[ "$default_level" == (off|minimal|low|medium|high|xhigh|max) ]] || {
+      err "$file: unknown Pi thinking level in pi-thinking-default: $default_level"; return 1
+    }
+    if (( reasoning == 0 )) && [[ "$default_level" != off ]]; then
+      err "$file: pi-thinking-default: $default_level needs reasoning enabled"; return 1
+    fi
+    # A level is selectable only when Pi offers it: mapped levels need a string
+    # effort, and xhigh/max exist only through a mapping.
+    local available
+    available="$(jq -rn --argjson m "$thinking_map" --arg lvl "$default_level" '
+      if ($m | has($lvl)) then ($m[$lvl] != null)
+      elif ($lvl == "xhigh" or $lvl == "max") then false
+      else true end
+    ')" || { err "$file: invalid pi-thinking-levels directive"; return 1; }
+    [[ "$available" == true ]] || {
+      err "$file: pi-thinking-default: $default_level is not available to Pi for this model"; return 1
+    }
+  fi
+  print -r -- "$gguf|$context|$reasoning|$port|$api_aliases|$thinking_map|$default_level"
 }

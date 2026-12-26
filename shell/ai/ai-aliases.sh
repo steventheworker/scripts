@@ -7,6 +7,8 @@ alias reclaimDisk="${(q)_AI_SHELL_DIR:h}/macos/reclaimDisk/reclaimDisk.sh"
 
 alias kill-llama="zsh ${(q)_AI_SHELL_DIR}/kill-llama.sh"
 alias update-llama="${(q)_AI_SHELL_DIR}/update-llama.sh"
+alias llama-log="tail -f ~/llama-server.log"
+alias lll="llama-log"
 
 alias llama-model="${(q)_AI_SHELL_DIR}/llama-model"
 alias llama-models="cd ~/proj/cpp/llama.cpp/models && l"
@@ -14,6 +16,9 @@ alias ai-model="${(q)_AI_SHELL_DIR}/ai-model"
 alias "/model"="${(q)_AI_SHELL_DIR}/ai-model"
 alias agent-sandbox="${(q)_AI_SHELL_DIR}/docker/scripts/agent-sandbox"
 alias models="vi ~/scripts/config/llama.cpp-server"
+
+# ketch's cache.db is not SQLite: a flat append log of <16-hex key><JSON record>
+alias ketch-cache="${(q)_AI_SHELL_DIR:h:h}/py/ketch-cache.py"
 
 for _ai_source in a.sh pi-wrapper.sh goto.sh gotomodel.sh q.sh; do
   [[ -f "$_AI_SHELL_DIR/$_ai_source" ]] && source "$_AI_SHELL_DIR/$_ai_source"
@@ -23,6 +28,7 @@ unset _ai_source
 
 # codex / chatgpt subscription usage (reads pi's OAuth token in ~/.pi/agent/auth.json)
 alias codex-usage="${(q)_AI_SHELL_DIR}/usage/codex-usage.sh"
+alias deepseek-usage="${(q)_AI_SHELL_DIR}/usage/deepseek-usage.sh"
 
 # pi
 function pir() {

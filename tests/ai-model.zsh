@@ -198,6 +198,79 @@ done
 cp "$tmp/think-plain" "$serve/think.sh"
 "$ai" sync-models > /dev/null
 
+# A documented recommendation selects the level Pi starts that model at. Sync
+# owns modelThinkingLevels keys of registered local models and nothing else.
+cat > "$PI_CODING_AGENT_DIR/settings.json" <<'EOF'
+{
+  "defaultThinkingLevel": "high",
+  "theme": "dark",
+  "modelThinkingLevels": {
+    "cloud/CloudModel": "low",
+    "custom_gpu/vendor/Example": "low"
+  }
+}
+EOF
+print -r -- '#!/bin/sh
+# pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+# pi-thinking-default: xhigh
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009' > "$serve/think.sh"
+"$ai" sync-models > /dev/null
+json_check '.providers.custom_gpu.models | any(.id == "vendor/Example-think"
+  and .thinkingLevelMap.xhigh == "xhigh")' 'thinking default keeps the map'
+equal "$(jq -r '.modelThinkingLevels["custom_gpu/vendor/Example-think"]' "$PI_CODING_AGENT_DIR/settings.json")" xhigh 'launcher thinking default reaches Pi'
+equal "$(jq -r '.modelThinkingLevels["cloud/CloudModel"]' "$PI_CODING_AGENT_DIR/settings.json")" low 'unrelated per-model thinking level survives'
+equal "$(jq -r '.modelThinkingLevels["custom_gpu/vendor/Example"] // "removed"' "$PI_CODING_AGENT_DIR/settings.json")" removed 'undeclared local thinking level is pruned'
+equal "$(jq -r '.defaultThinkingLevel' "$PI_CODING_AGENT_DIR/settings.json")" high 'other pi settings survive sync'
+equal "$("$ai" thinking custom_gpu/vendor/Example-think)" xhigh 'thinking verb reads per-model level'
+equal "$("$ai" thinking custom_gpu/vendor/Example)" high 'thinking verb falls back to global default'
+cp "$PI_CODING_AGENT_DIR/settings.json" "$tmp/settings-levels.json"
+cp "$PI_CODING_AGENT_DIR/models.json" "$tmp/models-levels.json"
+# xhigh is only selectable when the launcher maps it.
+print -r -- '#!/bin/sh
+# pi-thinking-default: xhigh
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009' > "$serve/think.sh"
+reject "$ai" sync-models
+[[ "$(<"$tmp/stderr")" == *pi-thinking-default* ]] || fail 'unmapped xhigh default diagnostic'
+cmp -s "$tmp/models-levels.json" "$PI_CODING_AGENT_DIR/models.json" || fail 'invalid thinking default modified models.json'
+cmp -s "$tmp/settings-levels.json" "$PI_CODING_AGENT_DIR/settings.json" || fail 'invalid thinking default modified settings.json'
+for bad_default in 'max' 'zhigh' 'high high'; do
+  print -r -- "#!/bin/sh
+# pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+# pi-thinking-default: $bad_default
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009" > "$serve/think.sh"
+  reject "$ai" sync-models
+  [[ "$(<"$tmp/stderr")" == *pi-thinking-default* ]] || fail "thinking default diagnostic: $bad_default"
+  cmp -s "$tmp/models-levels.json" "$PI_CODING_AGENT_DIR/models.json" || fail 'invalid thinking default modified models.json'
+  cmp -s "$tmp/settings-levels.json" "$PI_CODING_AGENT_DIR/settings.json" || fail 'invalid thinking default modified settings.json'
+done
+for bad_launcher in '#!/bin/sh
+# pi-thinking-levels: high=null xhigh=xhigh
+# pi-thinking-default: high
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009' '#!/bin/sh
+# pi-thinking-default: high
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009 --reasoning off' '#!/bin/sh
+# pi-thinking-default: high
+# pi-thinking-default: low
+llama-server -m New.gguf -a vendor/Example-think -c 8192 --port 9009'; do
+  print -r -- "$bad_launcher" > "$serve/think.sh"
+  reject "$ai" sync-models
+  [[ "$(<"$tmp/stderr")" == *pi-thinking-default* ]] || fail 'hidden/unavailable/repeated thinking default diagnostic'
+  cmp -s "$tmp/models-levels.json" "$PI_CODING_AGENT_DIR/models.json" || fail 'rejected thinking default modified models.json'
+  cmp -s "$tmp/settings-levels.json" "$PI_CODING_AGENT_DIR/settings.json" || fail 'rejected thinking default modified settings.json'
+done
+# Dropping the directive drops the stale override; unrelated levels stay.
+cp "$tmp/think-plain" "$serve/think.sh"
+"$ai" sync-models > /dev/null
+equal "$(jq -r '.modelThinkingLevels["custom_gpu/vendor/Example-think"] // "removed"' "$PI_CODING_AGENT_DIR/settings.json")" removed 'removing thinking default prunes the key'
+equal "$(jq -r '.modelThinkingLevels["cloud/CloudModel"]' "$PI_CODING_AGENT_DIR/settings.json")" low 'pruning keeps unrelated thinking levels'
+# An unreadable settings.json aborts before either file is replaced.
+cp "$PI_CODING_AGENT_DIR/models.json" "$tmp/before.json"
+print -r -- '{not json' > "$PI_CODING_AGENT_DIR/settings.json"
+reject "$ai" sync-models
+unchanged
+cp "$tmp/settings-levels.json" "$PI_CODING_AGENT_DIR/settings.json"
+"$ai" sync-models > /dev/null
+
 # Provider auth/URLs/compat, model extras and unrelated providers survive sync.
 jq '.providers.cloud = {baseUrl:"https://cloud.example/v1", models:[{id:"CloudModel"}]}
   | .providers.custom_gpu.apiKey = "keep-me"

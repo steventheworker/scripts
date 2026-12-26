@@ -15,7 +15,8 @@ resolves sibling scripts relative to itself, not `~/scripts`.
   implementer, delegate, and release notes use. This is per-host and gitignored.
 - **`config/llama.cpp-server/`**: executable recipes — how each configuration runs.
 - **Pi's `models.json`**: generated integration output, not a second inventory
-  to maintain by hand. Pi's own `settings.json` still owns its default model.
+  to maintain by hand. Pi's own `settings.json` still owns its default model;
+  `sync-models` only maintains `modelThinkingLevels` for registered local models.
 
 The split is inventory versus selections, not how frequently a file changes.
 `ai-settings.example` is only a starter, not another runtime settings layer.
@@ -113,6 +114,7 @@ launcher declares the mapping in a comment:
 
 ```sh
 # pi-thinking-levels: minimal=low medium=high xhigh=xhigh
+# pi-thinking-default: xhigh
 ```
 
 Keys are Pi's levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`,
@@ -123,9 +125,24 @@ detection either: start the server once and read
 `chat_template_caps.reasoning_effort_levels` from `/props` to see what the
 template honors.
 
+`pi-thinking-default` names the level Pi should start this model at, for
+launchers whose template documents a recommendation (the Swift model wants
+`xhigh`). The level must be one Pi can actually select: a mapped level needs a
+string effort, `xhigh`/`max` need a mapping, and a launcher with reasoning off
+only accepts `off`. Sync writes it to `modelThinkingLevels` in Pi's
+`settings.json`, keyed by `provider/modelId`, so it applies when the model is
+the startup default **and** whenever `/model` switches to it. Sync owns the
+`modelThinkingLevels` keys of registered local models: launchers without the
+directive lose any stale entry (reverting to `defaultThinkingLevel`), while
+other keys and settings are untouched. `ai-model thinking <model>` prints the
+level Pi will start that model at. `--reasoning-effort` in the launcher is only
+the server-side default for clients that send no effort; Pi always sends its
+thinking level.
+
 Sync validates all rows/metadata before writing. Unknown providers, missing
 launchers, invalid values, duplicate IDs, mismatched aliases, or multiple
-endpoints under one provider cause a failure without replacing `models.json`.
+endpoints under one provider cause a failure without replacing `models.json`
+or `settings.json`.
 Each machine key represents one serving endpoint; for multiple ports on the
 same physical host, register separate keys pointing at that host.
 A first sync can create the file and missing providers.
